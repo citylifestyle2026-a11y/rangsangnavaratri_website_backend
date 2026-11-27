@@ -3,6 +3,7 @@ const router = express.Router();
 
 const userController = require("../controllers/user.controller");
 const { protect } = require("../middlewares/auth.middleware");
+const authorize = require("../middlewares/authorize.middleware");
 const upload = require("../middlewares/upload.middleware");
 const {
   createUserValidation,
@@ -18,6 +19,7 @@ const {
 router.post(
   "/",
   protect,
+  authorize("admin"),
   upload.largeImageUpload.single("profileImage"),
   createUserValidation,
   validate,
@@ -27,6 +29,7 @@ router.post(
 router.get(
   "/",
   protect,
+  authorize("admin"),
   userController.getUsers
 );
 //update user
@@ -34,6 +37,7 @@ router.get(
 router.put(
   "/:id",
   protect,
+  authorize("admin"),
   upload.largeImageUpload.single("profileImage"),
   updateUserValidation,
   validate,
@@ -43,6 +47,7 @@ router.put(
 router.delete(
   "/:id",
   protect,
+  authorize("admin"),
   userController.deleteUser
 );
 module.exports = router;

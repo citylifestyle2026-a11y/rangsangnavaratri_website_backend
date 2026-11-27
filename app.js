@@ -14,11 +14,11 @@ const qrRoutes = require("./routes/qr.routes");
 const entryReportRoutes = require("./routes/entryReport.routes");
 const dashboardRoutes = require("./routes/dashboard.routes");
 const roleRoutes = require("./routes/role.routes");
+const permissionRoutes = require("./routes/permission.routes");
 const publicRegistrationRoutes = require("./routes/publicRegistration.routes");
-const contactRoutes = require("./routes/contact.routes");
-const contactEventHistoryRoutes = require("./routes/contactEventHistory.routes");
-// const editionRoutes = require("./routes/edition.routes");
-const companyCategoryRoutes = require("./routes/companycategory.routes");
+
+const expenseRoutes = require("./routes/expense.routes");
+const incomeRoutes = require("./routes/income.routes");
 
 const app = express();
 
@@ -72,23 +72,14 @@ app.use("/api/entry-report", entryReportRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 // ROLE
 app.use("/api/roles", roleRoutes);
+app.use("/api/permissions", permissionRoutes);
 // export
 app.use("/api/bookings", bookingRoutes);
 // publick register router
 app.use("/api/public/registration", publicRegistrationRoutes);
-// contacts (was previously missing here — routes/contact.routes.js
-// already implements Reference Summary plus create/list/get/update/
-// delete, it just was never mounted, hence every /api/contacts/...
-// request falling through to the 404 handler below)
-app.use("/api/contacts", contactRoutes);
-// contact event history (Step 4B — Contact List -> Event History)
-app.use("/api/contact-event-history", contactEventHistoryRoutes);
-// editions — kept as shared master data for Contact Event History's
-// Edition dropdown (see models/contactEventHistory.model.js), even
-// though Guest/Nomination/Coordinator (PARV CRM) were removed.
-// app.use("/api/editions", editionRoutes);
-// company categories (same as above — was implemented but never mounted)
-app.use("/api/company-categories", companyCategoryRoutes);
+// expenses + incomes (tags and entries, Admin only)
+app.use("/api/expenses", expenseRoutes);
+app.use("/api/incomes", incomeRoutes);
 
 // image 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));

@@ -1,4 +1,5 @@
 const AppError = require("../utils/AppError");
+const { LEGACY_TO_NEW } = require("../utils/rbac");
 
 // Backward compatible with the original call style: authorize("admin", "checker").
 // Optionally accepts a trailing options object to also require a specific
@@ -24,11 +25,19 @@ const authorize = (...args) => {
     }
 
     if (permission && req.user.role !== "admin") {
-      const userPermissions = Array.isArray(req.user.permissions)
-        ? req.user.permissions
-        : [];
+      // `permission` may still be one of the two old names ("Entry Report",
+      // "QR Pass"); they map to "read entryReport" / "scan qrPass".
+      const required = LEGACY_TO_NEW[permission] || permission;
 
-      if (!userPermissions.includes(permission)) {
+      // Set by `protect` from the user's Role. Falls back to the old
+      // per-user array if this middleware runs without it.
+      const granted = Array.isArray(req.permissionNames)
+        ? req.permissionNames
+        : (Array.isArray(req.user.permissions) ? req.user.permissions : []).map(
+            (p) => LEGACY_TO_NEW[p] || p
+          );
+
+      if (!granted.includes(required)) {
         return next(
           new AppError(
             "You do not have permission to access this resource.",

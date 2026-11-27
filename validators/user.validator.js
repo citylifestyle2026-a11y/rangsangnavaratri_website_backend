@@ -1,4 +1,5 @@
 const { body, validationResult } = require("express-validator");
+const mongoose = require("mongoose");
 const {
   mobileCustomValidator,
   toLocalMobileSanitizer,
@@ -24,6 +25,14 @@ const createUserValidation = [
       )
     )
     .customSanitizer(toLocalMobileSanitizer),
+
+  // The Role picked in the form: a Role id (or the old "checker" value).
+  body("role")
+    .optional({ values: "falsy" })
+    .custom((value) => {
+      if (value === "checker" || mongoose.isValidObjectId(value)) return true;
+      throw new Error("Invalid role");
+    }),
 
   body("email")
     .optional({ values: "falsy" })
@@ -119,6 +128,14 @@ const updateUserValidation = [
         throw new Error("Password and Confirm Password do not match");
       }
       return true;
+    }),
+
+  // The Role picked in the form: a Role id (or the old "checker" value).
+  body("role")
+    .optional({ values: "falsy" })
+    .custom((value) => {
+      if (value === "checker" || mongoose.isValidObjectId(value)) return true;
+      throw new Error("Invalid role");
     }),
 
   body("status")

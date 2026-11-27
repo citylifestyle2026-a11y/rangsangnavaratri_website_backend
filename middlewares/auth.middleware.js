@@ -4,6 +4,7 @@ const AppError = require("../utils/AppError");
 
 const User = require("../models/user.model");
 const Admin = require("../models/admin.model");
+const { resolveAccess, ROLE_POPULATE } = require("../utils/rbac");
 
 const protect = asyncHandler(async(req,res,next)=>{
     let token;
@@ -40,7 +41,7 @@ const protect = asyncHandler(async(req,res,next)=>{
     if(decoded.role === "admin"){
         user = await Admin.findById(decoded.id);
     }else{
-        user = await User.findById(decoded.id);
+        user = await User.findById(decoded.id).populate(ROLE_POPULATE);
     }
 
     if(!user){
@@ -58,6 +59,11 @@ const protect = asyncHandler(async(req,res,next)=>{
     }
 
     req.user = user;
+
+    // What this account may do: null = no limit (Admin), otherwise a list of
+    // permission names coming from the user's Role (or the old permissions
+    // array for users created before roles existed).
+    req.permissionNames = resolveAccess(user).permissionNames;
 
     next();
 });

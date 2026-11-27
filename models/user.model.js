@@ -64,6 +64,16 @@ const userSchema = new Schema(
       immutable: true, // prevents role from being changed after creation
     },
 
+    // The Role (set on the Role page) this user was given. `role` above stays
+    // "checker" = the account type used by login/JWT; roleId decides what the
+    // person may actually do. null = created before roles existed (their old
+    // `permissions` array still applies).
+    roleId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Role',
+      default: null,
+    },
+
     status: {
       type: String,
       enum: {

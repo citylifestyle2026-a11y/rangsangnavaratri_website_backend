@@ -3,6 +3,27 @@ const AppError = require("../utils/AppError");
 const { normalizeMobileSearchTerm } = require("../utils/normalizeMobileNumber");
 const uploadImage = require("../utils/localUpload.util");
 const deleteImage = require("../utils/deleteLocalFile");
+const { resolveRoleInput } = require("./role.service");
+const { toLegacyPermissions } = require("../utils/rbac");
+
+// The two permission strings the old screens understand, derived from a Role
+// so the old `permissions` array on the User never disagrees with the role.
+const legacyFromRole = (role) =>
+  role
+    ? toLegacyPermissions((role.permissions || []).map((p) => p.name))
+    : ["QR Pass", "Entry Report"];
+
+// What the Users list / forms receive: `role` stays "checker" (account type),
+// `roleId` is the Role's id and `roleName` its name.
+const presentUser = (userDoc) => {
+  const user = userDoc.toObject ? userDoc.toObject() : { ...userDoc };
+  const role = user.roleId && typeof user.roleId === "object" && user.roleId.name ? user.roleId : null;
+
+  user.roleName = role ? role.name : user.role || "checker";
+  user.roleId = user.roleId ? user.roleId._id || user.roleId : null;
+
+  return user;
+};
 // create user
 const createUser = async (admin, data, file) => {
   if (!admin || admin.role !== "admin") {
@@ -23,7 +44,8 @@ const createUser = async (admin, data, file) => {
   // single string or an array of strings) — normalize to a clean array
   // either way. Unrecognized values are dropped rather than rejected so
   // a stray/legacy value can never silently grant an unintended screen.
-  const permissions = ["QR Pass", "Entry Report"];
+  const role = await resolveRoleInput(data.role);
+  const permissions = legacyFromRole(role);
 
   if (!name || !mobile || !password || !confirmPassword) {
     throw new AppError("All required fields are mandatory", 400);
@@ -75,12 +97,15 @@ const createUser = async (admin, data, file) => {
     password,
     profileImage,
     role: "checker",
+    roleId: role ? role._id : null,
     permissions,
     profileImagePublicId,
     createdBy: admin._id
   });
 
-  return user;
+  await user.populate("roleId", "name");
+
+  return presentUser(user);
 };
 // get user
 const getUsers = async (query) => {
@@ -109,6 +134,7 @@ const getUsers = async (query) => {
   const users = await User.find(filter)
     .select("-password")
     .populate("createdBy", "name")
+    .populate("roleId", "name")
     .sort({ createdAt: -1 })
     .skip(skip)
     .limit(limit);
@@ -116,7 +142,7 @@ const getUsers = async (query) => {
   const total = await User.countDocuments(filter);
 
   return {
-    users,
+    users: users.map(presentUser),
     pagination: {
       total,
       page,
@@ -191,6 +217,18 @@ const updateUser = async (id, data, file) => {
     profileImagePublicId,
   });
 
+  // Changing the Role also refreshes the old `permissions` array from it
+  const roleInput = typeof data.role === "string" ? data.role.trim() : "";
+  let roleChange = {};
+
+  if (roleInput) {
+    const role = await resolveRoleInput(roleInput);
+    roleChange = {
+      roleId: role ? role._id : null,
+      permissions: legacyFromRole(role),
+    };
+  }
+
   const updatedUser = await User.findByIdAndUpdate(
     id,
     {
@@ -201,17 +239,17 @@ const updateUser = async (id, data, file) => {
       profileImage,
       profileImagePublicId,
       ...(password && { password }),
-
-      // Every Checker always has the same permissions
-      permissions: ["QR Pass", "Entry Report"],
+      ...roleChange,
     },
     {
       new: true,
       runValidators: true,
     }
-  ).select("-password");
+  )
+    .select("-password")
+    .populate("roleId", "name");
 
-  return updatedUser;
+  return presentUser(updatedUser);
 };
 // delete
 const deleteUser = async (id) => {

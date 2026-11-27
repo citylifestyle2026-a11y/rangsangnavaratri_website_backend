@@ -3,8 +3,6 @@ const Event = require("../models/event.model");
 const TicketType = require("../models/ticketType.model");
 const Booking = require("../models/booking.model");
 const BookingTicket = require("../models/bookingTicket.model");
-const ContactEventHistory = require("../models/contactEventHistory.model");
-const Contact = require("../models/contact.model");
 const uploadImage = require("../utils/localUpload.util");
 const deleteLocalFile = require("../utils/deleteLocalFile");
 const generateEventCode = require("../utils/generateEventCode");
@@ -264,14 +262,9 @@ exports.updateEvent = async (id, data, file) => {
 //   Database (one all-or-nothing transaction):
 //     - BookingTickets, Bookings, TicketTypes and the Event itself
 //       (hard delete)
-//     - the event's Event History rows (soft delete, same as the Event
-//       History page's own Delete — they could no longer show an edition)
 //   Server disk (after the transaction has committed, best-effort):
 //     - every ticket's QR image, ticket PDF and attendee/registration photo
 //     - the event's banner image
-//   Afterwards:
-//     - hidden "history only" contacts (created by Add to History) that no
-//       longer have any history are soft-deleted too.
 //
 // Files are removed only AFTER the database commit, so a failed
 // transaction can never leave tickets pointing at deleted files. A file that
@@ -304,15 +297,8 @@ exports.deleteEvent = async (id, adminId) => {
     addFile(ticket.attendee?.profileImagePublicId);
   }
 
-  // Contacts that have history rows for this event (to tidy up afterwards).
-  const historyContactIds = await ContactEventHistory.distinct("contactId", {
-    eventId: id,
-    isDeleted: { $ne: true },
-  });
-
   // ---- 2. database cascade, all-or-nothing ----
   const session = await mongoose.startSession();
-  let historyRowsRemoved = 0;
 
   try {
     session.startTransaction();
@@ -320,13 +306,6 @@ exports.deleteEvent = async (id, adminId) => {
     await BookingTicket.deleteMany({ eventId: id }, { session });
     await Booking.deleteMany({ eventId: id }, { session });
     await TicketType.deleteMany({ eventId: id }, { session });
-
-    const historyResult = await ContactEventHistory.updateMany(
-      { eventId: id, isDeleted: { $ne: true } },
-      { $set: { isDeleted: true, deletedAt: new Date(), deletedBy: adminId || null } },
-      { session }
-    );
-    historyRowsRemoved = historyResult.modifiedCount || 0;
 
     await Event.deleteOne({ _id: id }, { session });
 
@@ -378,33 +357,10 @@ exports.deleteEvent = async (id, adminId) => {
     console.error("Event delete: file cleanup failed:", error.message);
   }
 
-  // ---- 4. drop hidden history-only contacts that now have no history ----
-  try {
-    if (historyContactIds.length > 0) {
-      const stillHaveHistory = await ContactEventHistory.distinct("contactId", {
-        contactId: { $in: historyContactIds },
-        isDeleted: { $ne: true },
-      });
-
-      const orphanIds = historyContactIds.filter(
-        (cid) => !stillHaveHistory.some((x) => String(x) === String(cid))
-      );
-
-      if (orphanIds.length > 0) {
-        await Contact.updateMany(
-          { _id: { $in: orphanIds }, historyOnly: true, isDeleted: { $ne: true } },
-          { $set: { isDeleted: true, deletedAt: new Date(), deletedBy: adminId || null } }
-        );
-      }
-    }
-  } catch (error) {
-    console.error("Event delete: history contact cleanup failed:", error.message);
-  }
-
   return {
     success: true,
     message: "Event deleted successfully.",
-    data: { filesRemoved, historyRowsRemoved },
+    data: { filesRemoved },
   };
 };
 

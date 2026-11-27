@@ -5,6 +5,7 @@ const User = require("../models/user.model");
 const uploadImage = require("../utils/localUpload.util");
 const deleteImage = require("../utils/deleteLocalFile");
 const { sendPasswordResetOtpEmail } = require("../utils/email.util");
+const { resolveAccess, ROLE_POPULATE } = require("../utils/rbac");
 
 // 6-digit numeric OTP, generated fresh on every forgot-password request.
 // Never returned to the client anywhere — only ever emailed and, hashed,
@@ -109,6 +110,12 @@ const login = async (req, res) => {
             });
         }
 
+        // What this person may do comes from their Role. `permissions` keeps
+        // the two names the frontend already understands ("Entry Report",
+        // "QR Pass"); `permissionNames` is the full list.
+        await user.populate(ROLE_POPULATE);
+        const access = resolveAccess(user);
+
         const userToken = jwt.sign(
             {
                 id:user._id,
@@ -132,7 +139,9 @@ const login = async (req, res) => {
                 email:user.email,
                 mobile:user.mobile,
                 role:user.role,
-                permissions:user.permissions,
+                roleName:access.roleName,
+                permissions:access.legacyPermissions,
+                permissionNames:access.permissionNames,
             },
         });
 
@@ -171,7 +180,8 @@ const getProfile = async (req,res) => {
         }
 
         const user = await User.findById(req.user.id)
-            .select("-password");
+            .select("-password")
+            .populate(ROLE_POPULATE);
 
         if (!user) {
             return res.status(404).json({
@@ -180,9 +190,17 @@ const getProfile = async (req,res) => {
             });
         }
 
+        const access = resolveAccess(user);
+
         return res.status(200).json({
             success:true,
-            data:user,
+            data:{
+                ...user.toObject(),
+                roleId:user.roleId ? user.roleId._id : null,
+                roleName:access.roleName,
+                permissions:access.legacyPermissions,
+                permissionNames:access.permissionNames,
+            },
         });
 
     } catch(error) {
