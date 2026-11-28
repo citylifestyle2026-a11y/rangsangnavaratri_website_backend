@@ -42,6 +42,38 @@ const updateEntryValidation = [
   body("description").optional({ values: "falsy" }).trim(),
 ];
 
+// One installment: an Expense is PAID, an Income is RECEIVED.
+const addPaymentValidation = [
+  body("amount")
+    .notEmpty()
+    .withMessage("Amount is required")
+    .bail()
+    .isFloat({ gt: 0 })
+    .withMessage("Amount must be greater than 0")
+    .toFloat(),
+
+  body("paymentDate")
+    .notEmpty()
+    .withMessage("Date is required")
+    .bail()
+    .matches(/^\d{4}-\d{2}-\d{2}$/)
+    .withMessage("Date must be in YYYY-MM-DD format")
+    .bail()
+    .isISO8601({ strict: true })
+    .withMessage("Invalid date"),
+
+  body("mode")
+    .optional({ values: "falsy" })
+    .isIn(["cash", "upi", "bank", "cheque"])
+    .withMessage("Mode must be cash, upi, bank or cheque"),
+
+  body("note")
+    .optional({ values: "falsy" })
+    .trim()
+    .isLength({ max: 500 })
+    .withMessage("Note must not exceed 500 characters"),
+];
+
 // Same response shape as the other validators: first error as
 // `message` (what the frontend reads) plus the full `errors` array.
 const validate = (req, res, next) => {
@@ -64,5 +96,6 @@ module.exports = {
   createTagValidation,
   createEntryValidation,
   updateEntryValidation,
+  addPaymentValidation,
   validate,
 };

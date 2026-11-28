@@ -18,6 +18,7 @@ const run = async () => {
 
   // ---------- permissions ----------
   let createdPermissions = 0;
+  const createdIds = [];
 
   for (const name of PERMISSION_CATALOG) {
     const existing = await Permission.findOne({ nameKey: name.toLowerCase() });
@@ -28,7 +29,8 @@ const run = async () => {
         await existing.save();
       }
     } else {
-      await Permission.create({ name, isSystem: true });
+      const created = await Permission.create({ name, isSystem: true });
+      createdIds.push(created._id);
       createdPermissions += 1;
     }
   }
@@ -37,20 +39,24 @@ const run = async () => {
   const idByName = new Map(allPermissions.map((p) => [p.name, p._id]));
 
   // ---------- roles ----------
-  // admin: always every permission (including ones added later)
-  await Role.findOneAndUpdate(
-    { nameKey: "admin" },
-    {
-      $set: {
-        name: "admin",
-        nameKey: "admin",
-        guard: "web",
-        isSystem: true,
-        permissions: allPermissions.map((p) => p._id),
-      },
-    },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
+  // admin: starts with every permission. After that an Admin may edit the
+  // role from the Role page, so re-running the seed only ADDS permissions
+  // that are new in this run; it never puts back ones that were removed.
+  const adminRole = await Role.findOne({ nameKey: "admin" });
+
+  if (!adminRole) {
+    await Role.create({
+      name: "admin",
+      guard: "web",
+      isSystem: true,
+      permissions: allPermissions.map((p) => p._id),
+    });
+  } else if (createdIds.length > 0) {
+    await Role.updateOne(
+      { _id: adminRole._id },
+      { $addToSet: { permissions: { $each: createdIds } } }
+    );
+  }
 
   // checker: only the two screens a Checker always had. Created once; if an
   // Admin later edited the role's permissions, those edits are kept.
@@ -73,13 +79,16 @@ const run = async () => {
   const checkerRole = await Role.findOne({ nameKey: "checker" });
 
   // ---------- existing users ----------
+  // Only users from before roles existed (they still have the old
+  // `permissions` array). Someone whose role was deleted on purpose has an
+  // empty array and is left as is.
   const migrated = await User.updateMany(
-    { roleId: null },
+    { roleId: null, "permissions.0": { $exists: true } },
     { $set: { roleId: checkerRole._id } }
   );
 
   console.log(`Permissions: ${PERMISSION_CATALOG.length} in catalog, ${createdPermissions} newly created.`);
-  console.log('Roles: "admin" (all permissions) and "checker" are in place.');
+  console.log('Roles: "admin" and "checker" are in place.');
   console.log(`Users moved to the "checker" role: ${migrated.modifiedCount}.`);
 
   await mongoose.connection.close();

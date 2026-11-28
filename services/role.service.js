@@ -39,8 +39,18 @@ const getRoles = async (query) => {
     Permission.countDocuments(),
   ]);
 
+  // How many users hold each role on this page (shown in the delete warning)
+  const counts = await User.aggregate([
+    { $match: { roleId: { $in: roles.map((r) => r._id) } } },
+    { $group: { _id: "$roleId", count: { $sum: 1 } } },
+  ]);
+  const countById = new Map(counts.map((c) => [String(c._id), c.count]));
+
   return {
-    roles,
+    roles: roles.map((role) => ({
+      ...role.toObject(),
+      userCount: countById.get(String(role._id)) || 0,
+    })),
     totalPermissions,
     total,
     page,
@@ -66,21 +76,13 @@ const createRole = async (data) => {
 
 // ================= UPDATE =================
 const updateRole = async (id, data) => {
-  const role = await Role.findById(id).select("+nameKey");
+  const role = await Role.findById(id);
   if (!role) {
     throw new AppError("Role not found", 404);
   }
 
-  if (role.nameKey === "admin") {
-    throw new AppError("The admin role always has every permission and cannot be edited", 400);
-  }
-
   const name = cleanName(data.name, "Role");
   const permissions = await validatePermissionIds(data.permissions);
-
-  if (role.isSystem && name.toLowerCase() !== role.name.toLowerCase()) {
-    throw new AppError(`"${role.name}" is a built-in role and cannot be renamed`, 400);
-  }
 
   const duplicate = await Role.findOne({ nameKey: name.toLowerCase(), _id: { $ne: id } });
   if (duplicate) {
@@ -107,28 +109,18 @@ const deleteRoles = async (rawIds) => {
     throw new AppError("Role not found", 404);
   }
 
-  const system = roles.find((r) => r.isSystem);
-  if (system) {
-    throw new AppError(`"${system.name}" is a built-in role and cannot be deleted`, 400);
-  }
+  const roleIds = roles.map((r) => r._id);
 
-  // A role that people still use cannot be deleted
-  const inUse = await User.aggregate([
-    { $match: { roleId: { $in: roles.map((r) => r._id) } } },
-    { $group: { _id: "$roleId", count: { $sum: 1 } } },
-  ]);
+  // Users who had a deleted role keep their account but lose the access it
+  // gave them (they need another role from the Users page).
+  const unassigned = await User.updateMany(
+    { roleId: { $in: roleIds } },
+    { $set: { roleId: null, permissions: [] } }
+  );
 
-  if (inUse.length > 0) {
-    const used = roles.find((r) => String(r._id) === String(inUse[0]._id));
-    throw new AppError(
-      `"${used.name}" is assigned to ${inUse[0].count} user(s). Change their role first`,
-      409
-    );
-  }
+  await Role.deleteMany({ _id: { $in: roleIds } });
 
-  await Role.deleteMany({ _id: { $in: roles.map((r) => r._id) } });
-
-  return { deleted: roles.length };
+  return { deleted: roles.length, usersUnassigned: unassigned.modifiedCount };
 };
 
 // ================= USED BY THE USER SERVICE =================

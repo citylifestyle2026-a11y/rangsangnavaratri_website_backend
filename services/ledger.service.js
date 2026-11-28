@@ -10,12 +10,39 @@ const SORTABLE_FIELDS = ["name", "amount", "createdAt", "updatedAt"];
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
+// "Rs. 1,234.50" (for error messages)
+const formatRs = (n) =>
+  `Rs. ${round2(n).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+// An entry as the frontend receives it: the stored fields plus the three
+// values worked out from them.
+//   paidAmount    total of its payments
+//   pendingAmount amount - paidAmount (never below 0)
+//   status        "unpaid" | "partial" | "paid"
+const presentEntry = (doc) => {
+  const entry = doc.toObject ? doc.toObject() : { ...doc };
+  const amount = round2(entry.amount);
+  const paidAmount = round2(entry.paidAmount);
+  const pendingAmount = Math.max(round2(amount - paidAmount), 0);
+
+  let status = "partial";
+  if (paidAmount <= 0) status = "unpaid";
+  else if (pendingAmount <= 0) status = "paid";
+
+  return { ...entry, paidAmount, pendingAmount, status };
+};
+
 /**
  * Builds the service of one ledger module (Expense or Income).
  *   label   - "Expense" | "Income" (used in messages)
  *   Entry   - the entries model       Tag - the tags model
+ *   Payment - the payments model (an Expense is PAID, an Income is RECEIVED,
+ *             in installments)
  */
-const createLedgerService = ({ label, Entry, Tag }) => {
+const createLedgerService = ({ label, Entry, Tag, Payment }) => {
   const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
   // ================= TAGS =================
@@ -67,7 +94,9 @@ const createLedgerService = ({ label, Entry, Tag }) => {
       createdBy: adminId,
     });
 
-    return entry.populate("tag", "name");
+    await entry.populate("tag", "name");
+
+    return presentEntry(entry);
   };
 
   // Supports: search (name / description / tag name), tag filter, sorting,
@@ -110,15 +139,34 @@ const createLedgerService = ({ label, Entry, Tag }) => {
       ];
     }
 
-    const sumOf = async (matchFilter) => {
+    // Totals of the entries matching the current Tag / Search filter (no
+    // filter = every active entry):
+    //   grossTotal   sum of the amounts
+    //   grossPayment sum of what has been paid (expense) / received (income)
+    //   grossPending grossTotal - grossPayment
+    const sumsOf = async (matchFilter) => {
       const [row] = await Entry.aggregate([
         { $match: matchFilter },
-        { $group: { _id: null, total: { $sum: "$amount" } } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+            paid: { $sum: { $ifNull: ["$paidAmount", 0] } },
+          },
+        },
       ]);
-      return round2(row?.total);
+
+      const grossTotal = round2(row?.total);
+      const grossPayment = round2(row?.paid);
+
+      return {
+        grossTotal,
+        grossPayment,
+        grossPending: Math.max(round2(grossTotal - grossPayment), 0),
+      };
     };
 
-    const [total, entries, grossTotal, grossPayment] = await Promise.all([
+    const [total, entries, summary] = await Promise.all([
       Entry.countDocuments(filter),
       Entry.find(filter)
         .populate("tag", "name")
@@ -126,23 +174,19 @@ const createLedgerService = ({ label, Entry, Tag }) => {
         .sort({ [sortField]: sortOrder, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
-      // Gross total = every active entry, whatever the filters are.
-      sumOf(baseFilter),
-      // Gross payment = the sum of the entries matching the current
-      // search / tag filter (equals the gross total when no filter is set).
-      sumOf(filter),
+      sumsOf(filter),
     ]);
 
     return {
       message: `${label}s fetched successfully`,
-      data: entries,
+      data: entries.map(presentEntry),
       pagination: {
         total,
         page,
         limit,
         totalPages: Math.ceil(total / limit) || 1,
       },
-      summary: { grossTotal, grossPayment },
+      summary,
     };
   };
 
@@ -163,15 +207,29 @@ const createLedgerService = ({ label, Entry, Tag }) => {
     }
 
     if (data.name !== undefined) entry.name = data.name;
-    if (data.amount !== undefined) entry.amount = round2(data.amount);
+    if (data.amount !== undefined) {
+      const amount = round2(data.amount);
+
+      // Money has already been paid / received against this entry
+      if (amount < round2(entry.paidAmount) - 0.005) {
+        throw new AppError(
+          `Amount can't be less than the ${formatRs(entry.paidAmount)} already paid`,
+          400
+        );
+      }
+
+      entry.amount = amount;
+    }
     if (data.description !== undefined) entry.description = data.description;
 
     await entry.save();
 
-    return entry.populate([
+    await entry.populate([
       { path: "tag", select: "name" },
       { path: "createdBy", select: "name" },
     ]);
+
+    return presentEntry(entry);
   };
 
   // Soft delete (isDeleted / deletedAt / deletedBy), same pattern as other modules.
@@ -192,7 +250,152 @@ const createLedgerService = ({ label, Entry, Tag }) => {
 
     await entry.save();
 
+    // Its payments go with it (they no longer count in any total)
+    await Payment.updateMany(
+      { entry: entry._id, isDeleted: { $ne: true } },
+      { $set: { isDeleted: true, deletedAt: entry.deletedAt, deletedBy: adminId } }
+    );
+
     return entry;
+  };
+
+  // ================= PAYMENTS (installments of one entry) =================
+  const findActiveEntry = async (id) => {
+    if (!isValidId(id)) {
+      throw new AppError(`Invalid ${label} ID`, 400);
+    }
+
+    const entry = await Entry.findOne({ _id: id, isDeleted: { $ne: true } })
+      .populate("tag", "name")
+      .populate("createdBy", "name");
+
+    if (!entry) {
+      throw new AppError(`${label} not found`, 404);
+    }
+
+    return entry;
+  };
+
+  const addPayment = async (entryId, data, adminId) => {
+    const entry = await findActiveEntry(entryId);
+
+    const amount = round2(data.amount);
+    if (!(amount > 0)) {
+      throw new AppError("Amount must be greater than 0", 400);
+    }
+
+    // YYYY-MM-DD, stored as midnight UTC so the date never shifts
+    const paymentDate = new Date(`${data.paymentDate}T00:00:00.000Z`);
+    if (Number.isNaN(paymentDate.getTime())) {
+      throw new AppError("Invalid date", 400);
+    }
+
+    // One atomic step: add to paidAmount ONLY IF the total stays within the
+    // entry's amount. Two payments sent at the same moment can therefore never
+    // add up to more than the amount. (0.005 = half a paisa of rounding room.)
+    const updated = await Entry.findOneAndUpdate(
+      {
+        _id: entry._id,
+        isDeleted: { $ne: true },
+        $expr: {
+          $lte: [
+            { $add: [{ $ifNull: ["$paidAmount", 0] }, amount] },
+            { $add: ["$amount", 0.005] },
+          ],
+        },
+      },
+      { $inc: { paidAmount: amount } },
+      { new: true }
+    )
+      .populate("tag", "name")
+      .populate("createdBy", "name");
+
+    if (!updated) {
+      const pending = Math.max(round2(entry.amount - round2(entry.paidAmount)), 0);
+
+      throw new AppError(
+        pending <= 0
+          ? `This ${label.toLowerCase()} is already fully settled`
+          : `Amount can't be more than the pending ${formatRs(pending)}`,
+        400
+      );
+    }
+
+    let payment;
+    try {
+      payment = await Payment.create({
+        entry: entry._id,
+        amount,
+        paymentDate,
+        mode: data.mode || "cash",
+        note: data.note || "",
+        createdBy: adminId,
+      });
+    } catch (error) {
+      // Undo the increase so the entry never shows money that has no payment
+      await Entry.updateOne({ _id: entry._id }, { $inc: { paidAmount: -amount } });
+      throw error;
+    }
+
+    await payment.populate("createdBy", "name");
+
+    return { payment, entry: presentEntry(updated) };
+  };
+
+  const getPayments = async (entryId) => {
+    const entry = await findActiveEntry(entryId);
+
+    const payments = await Payment.find({ entry: entry._id, isDeleted: { $ne: true } })
+      .populate("createdBy", "name")
+      .sort({ paymentDate: -1, createdAt: -1 });
+
+    // Safety net: the entry's paidAmount must equal its payments. If they
+    // ever disagree (e.g. the server stopped half-way), fix it here.
+    const actualPaid = round2(payments.reduce((sum, p) => sum + p.amount, 0));
+    if (Math.abs(actualPaid - round2(entry.paidAmount)) > 0.005) {
+      entry.paidAmount = actualPaid;
+      await Entry.updateOne({ _id: entry._id }, { $set: { paidAmount: actualPaid } });
+    }
+
+    return { payments, entry: presentEntry(entry) };
+  };
+
+  const deletePayment = async (entryId, paymentId, adminId) => {
+    await findActiveEntry(entryId);
+
+    if (!isValidId(paymentId)) {
+      throw new AppError("Invalid payment ID", 400);
+    }
+
+    // Claiming the payment is atomic, so two clicks on Delete can never take
+    // the same amount off twice. Soft delete, like everything else here.
+    const payment = await Payment.findOneAndUpdate(
+      { _id: paymentId, entry: entryId, isDeleted: { $ne: true } },
+      { $set: { isDeleted: true, deletedAt: new Date(), deletedBy: adminId } },
+      { new: true }
+    );
+
+    if (!payment) {
+      throw new AppError("Payment not found", 404);
+    }
+
+    const updated = await Entry.findOneAndUpdate(
+      { _id: entryId },
+      [
+        {
+          $set: {
+            paidAmount: {
+              $max: [0, { $subtract: [{ $ifNull: ["$paidAmount", 0] }, payment.amount] }],
+            },
+          },
+        },
+      ],
+      { new: true }
+    )
+      .populate("tag", "name")
+      .populate("createdBy", "name");
+
+    return presentEntry(updated);
   };
 
   return {
@@ -202,6 +405,9 @@ const createLedgerService = ({ label, Entry, Tag }) => {
     getAllEntries,
     updateEntry,
     deleteEntry,
+    addPayment,
+    getPayments,
+    deletePayment,
   };
 };
 

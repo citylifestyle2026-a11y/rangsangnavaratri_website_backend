@@ -50,13 +50,6 @@ const updatePermission = async (id, data) => {
 
   const name = cleanName(data.name, "Permission");
 
-  if (permission.isSystem && name.toLowerCase() !== permission.name.toLowerCase()) {
-    throw new AppError(
-      `"${permission.name}" is used by the application and cannot be renamed`,
-      400
-    );
-  }
-
   const duplicate = await Permission.findOne({
     nameKey: name.toLowerCase(),
     _id: { $ne: id },
@@ -83,14 +76,6 @@ const deletePermissions = async (rawIds) => {
 
   if (permissions.length === 0) {
     throw new AppError("Permission not found", 404);
-  }
-
-  const system = permissions.find((p) => p.isSystem);
-  if (system) {
-    throw new AppError(
-      `"${system.name}" is used by the application and cannot be deleted`,
-      400
-    );
   }
 
   const foundIds = permissions.map((p) => p._id);

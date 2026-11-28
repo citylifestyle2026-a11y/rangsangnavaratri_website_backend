@@ -7,6 +7,9 @@ const mongoose = require("mongoose");
  * module, so expense.model.js / income.model.js stay tiny and can never
  * drift apart. Tags and entries of the two modules live in separate
  * collections (expensetags, expenses, incometags, incomes).
+ *
+ * Each entry is settled in INSTALLMENTS: an Expense is PAID, an Income is
+ * RECEIVED, in one or more payments (expensepayments / incomepayments).
  */
 
 const CASE_INSENSITIVE_COLLATION = { locale: "en", strength: 2 };
@@ -60,6 +63,13 @@ const buildEntryModel = (modelName, tagModelName) => {
 
       description: { type: String, trim: true, default: "" },
 
+      // Total of this entry's (not deleted) payments. Kept on the entry so
+      // the list, the sorting and the summary need no join. It is only ever
+      // changed by the payment endpoints (see ledger.service.js), never by
+      // the Add / Edit entry form. Entries saved before payments existed
+      // simply have no value, which counts as 0.
+      paidAmount: { type: Number, default: 0, min: [0, "Paid amount cannot be negative"] },
+
       isDeleted: { type: Boolean, default: false },
       deletedAt: { type: Date, default: null },
       deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
@@ -75,4 +85,42 @@ const buildEntryModel = (modelName, tagModelName) => {
   return mongoose.model(modelName, schema);
 };
 
-module.exports = { buildTagModel, buildEntryModel };
+// ---------- Payment (one installment of one entry) ----------
+const PAYMENT_MODES = ["cash", "upi", "bank", "cheque"];
+
+const buildPaymentModel = (modelName, entryModelName) => {
+  const schema = new mongoose.Schema(
+    {
+      entry: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: entryModelName,
+        required: [true, "Entry is required"],
+      },
+
+      amount: {
+        type: Number,
+        required: [true, "Amount is required"],
+        min: [0.01, "Amount must be greater than 0"],
+      },
+
+      paymentDate: { type: Date, required: [true, "Date is required"] },
+
+      mode: { type: String, enum: PAYMENT_MODES, default: "cash" },
+
+      note: { type: String, trim: true, maxlength: 500, default: "" },
+
+      isDeleted: { type: Boolean, default: false },
+      deletedAt: { type: Date, default: null },
+      deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+
+      createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    },
+    { timestamps: true }
+  );
+
+  schema.index({ entry: 1, isDeleted: 1, paymentDate: -1 });
+
+  return mongoose.model(modelName, schema);
+};
+
+module.exports = { buildTagModel, buildEntryModel, buildPaymentModel, PAYMENT_MODES };

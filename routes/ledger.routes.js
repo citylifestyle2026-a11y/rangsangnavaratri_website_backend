@@ -6,6 +6,7 @@ const {
   createTagValidation,
   createEntryValidation,
   updateEntryValidation,
+  addPaymentValidation,
   validate,
 } = require("../validators/ledger.validator");
 
@@ -27,6 +28,16 @@ const createLedgerRouter = (controller) => {
   router.get("/get-all", controller.getAllEntries);
   router.put("/:id/update", updateEntryValidation, validate, controller.updateEntry);
   router.delete("/:id/delete", controller.deleteEntry);
+
+  // Installments of one entry
+  router.post(
+    "/:id/payments/create",
+    addPaymentValidation,
+    validate,
+    controller.addPayment
+  );
+  router.get("/:id/payments/get-all", controller.getPayments);
+  router.delete("/:id/payments/:paymentId/delete", controller.deletePayment);
 
   return router;
 };
