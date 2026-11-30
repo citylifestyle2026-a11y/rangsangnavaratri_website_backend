@@ -12,7 +12,7 @@ const CRUD = ["read", "create", "update", "delete"];
 
 const PERMISSION_CATALOG = [
   "read dashboard",
-  ...["event", "ticketType", "booking", "user", "role", "permission"].flatMap(
+  ...["event", "ticketType", "booking", "crew", "crewCategory", "user", "role", "permission"].flatMap(
     (resource) => CRUD.map((action) => `${action} ${resource}`)
   ),
   "read entryReport",

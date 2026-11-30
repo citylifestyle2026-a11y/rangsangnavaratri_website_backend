@@ -81,4 +81,29 @@ const requireSuperAdmin = (req, res, next) => {
 // do `authorize.requireSuperAdmin`.
 authorize.requireSuperAdmin = requireSuperAdmin;
 
+// ================= PERMISSION CHECK =================
+// requirePermission("read crew") -> Admin always passes; anyone else needs
+// that permission in their Role. Several names mean "any one of these".
+// Must run AFTER `protect` (it reads req.permissionNames set there).
+const requirePermission = (...names) => (req, res, next) => {
+  if (req.user && req.user.role === "admin") return next();
+
+  const granted = (Array.isArray(req.permissionNames) ? req.permissionNames : []).map(
+    (p) => String(p).trim().toLowerCase()
+  );
+
+  const allowed = names.some((name) => {
+    const required = String(LEGACY_TO_NEW[name] || name).trim().toLowerCase();
+    return granted.includes(required);
+  });
+
+  if (!allowed) {
+    return next(new AppError("You do not have permission to access this resource.", 403));
+  }
+
+  next();
+};
+
+authorize.requirePermission = requirePermission;
+
 module.exports = authorize;

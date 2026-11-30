@@ -19,6 +19,8 @@ const publicRegistrationRoutes = require("./routes/publicRegistration.routes");
 
 const expenseRoutes = require("./routes/expense.routes");
 const incomeRoutes = require("./routes/income.routes");
+const crewRoutes = require("./routes/crew.routes");
+const crewCategoryRoutes = require("./routes/crewCategory.routes");
 
 const app = express();
 
@@ -80,6 +82,9 @@ app.use("/api/public/registration", publicRegistrationRoutes);
 // expenses + incomes (tags and entries, Admin only)
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/incomes", incomeRoutes);
+// crew members + crew categories
+app.use("/api/crew", crewRoutes);
+app.use("/api/crew-categories", crewCategoryRoutes);
 
 // image 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
