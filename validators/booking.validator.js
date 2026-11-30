@@ -52,10 +52,12 @@ exports.createBookingValidation = [
     .isEmail()
     .withMessage("Invalid Email"),
 
+  // Never negative: a negative discount would make the booking cost MORE
+  // than the ticket price and still pass the amount check.
   body("discount")
-    .optional()
-    .isNumeric()
-    .withMessage("Discount must be numeric"),
+    .optional({ checkFalsy: true })
+    .isFloat({ min: 0 })
+    .withMessage("Discount must be a number, 0 or more"),
 
   body("remark")
     .optional()

@@ -89,9 +89,13 @@ const getCrew = async (query) => {
   const mobile = text(query.mobileNumber);
   if (mobile) filter.mobileNumber = { $regex: escapeRegex(mobile), $options: "i" };
 
-  if (query.eventId && mongoose.isValidObjectId(query.eventId)) filter.eventId = query.eventId;
+  // Real ObjectIds (not strings): the Total Qty aggregate below does not
+  // auto-cast like find() does, and would otherwise match nothing.
+  if (query.eventId && mongoose.isValidObjectId(query.eventId)) {
+    filter.eventId = new mongoose.Types.ObjectId(query.eventId);
+  }
   if (query.crewCategoryId && mongoose.isValidObjectId(query.crewCategoryId)) {
-    filter.crewCategoryId = query.crewCategoryId;
+    filter.crewCategoryId = new mongoose.Types.ObjectId(query.crewCategoryId);
   }
 
   const range = {};

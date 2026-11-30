@@ -176,6 +176,12 @@ const createBooking = async (data, createdBy) => {
     if (bookingAmount < 0) {
       throw new AppError("Invalid booking amount", 400);
     }
+
+    // Same rule as the route validator, repeated here because the CSV
+    // import calls createBooking directly and skips that validator.
+    if (!Number.isFinite(discountAmount) || discountAmount < 0) {
+      throw new AppError("Discount must be a number, 0 or more", 400);
+    }
     const event = await Event.findById(eventId).session(session);
     if (!event) {
       throw new AppError("Event not found", 404);

@@ -10,9 +10,12 @@ const {
 } = require("../utils/normalizeMobileNumber");
 
 // Shared search fields for the toolbar "quick search" — Booking Id, Ticket
-// Id, QR Code, Name, Mobile Number, per the Entry Report spec. Used by both
+// Id (which is also the QR code's id), Name, Mobile Number, per the Entry Report spec. Used by both
 // getAllEntryReports and exportEntryReport so search behaves identically
 // in the table and in the exported file.
+//
+// qrImage is deliberately NOT searched: it is a Cloudinary URL, so any
+// text such as "image", "upload" or "png" matched every single row.
 //
 // User-typed text is escaped before it is used as a regex. Without this,
 // typing a character such as "(" or "[" in any search box made MongoDB
@@ -29,7 +32,6 @@ const buildSearchOr = (rawSearch) => {
   return [
     { bookingNumber: { $regex: search, $options: "i" } },
     { ticketNumber: { $regex: search, $options: "i" } },
-    { qrImage: { $regex: search, $options: "i" } },
     { "attendee.name": { $regex: search, $options: "i" } },
     { "attendee.mobileNumber": { $regex: search, $options: "i" } },
   ];
@@ -538,12 +540,16 @@ const exportEntryReport = async (query, res, currentUser) => {
       scannedAt
       passDate
       ticketTypeId
+      scannedBy
       attendee
     `)
     .sort({ scannedAt: -1 })
     .lean();
 
-  const passDatesByTicketType = await resolvePassDatesByTicketType(rows);
+  const [passDatesByTicketType, scannedByNameMap] = await Promise.all([
+    resolvePassDatesByTicketType(rows),
+    resolveScannedByNames(rows),
+  ]);
 
   // ================= WORKBOOK =================
 
@@ -557,47 +563,17 @@ const exportEntryReport = async (query, res, currentUser) => {
 
   const worksheet = workbook.addWorksheet("Entry Report");
 
+  // Same column order as the on-screen table.
   worksheet.columns = [
-    {
-      header: "Booking Id",
-      key: "bookingId",
-      width: 22,
-    },
-    {
-      header: "Ticket Id",
-      key: "ticketId",
-      width: 22,
-    },
-    {
-      header: "Name",
-      key: "name",
-      width: 25,
-    },
-    {
-      header: "Mobile Number",
-      key: "mobile",
-      width: 18,
-    },
-    {
-      header: "Pass Date",
-      key: "passDate",
-      width: 22,
-    },
-    {
-      header: "Scanned At",
-      key: "scannedAt",
-      width: 24,
-    },
-    {
-      header: "QR Image",
-      key: "qrImage",
-      width: 45,
-    },
-    {
-      header: "Profile Image",
-      key: "profileImage",
-      width: 45,
-    },
+    { header: "Name", key: "name", width: 25 },
+    { header: "Mobile Number", key: "mobile", width: 18 },
+    { header: "Scanned By", key: "scannedBy", width: 22 },
+    { header: "Scanned At", key: "scannedAt", width: 24 },
+    { header: "Booking Id", key: "bookingId", width: 22 },
+    { header: "Ticket Id", key: "ticketId", width: 22 },
+    { header: "Pass Date", key: "passDate", width: 22 },
+    { header: "QR Image", key: "qrImage", width: 45 },
+    { header: "Profile Image", key: "profileImage", width: 45 },
   ];
 
   // ================= HEADER STYLE =================
@@ -633,19 +609,27 @@ const exportEntryReport = async (query, res, currentUser) => {
       .join(", ");
 
     worksheet.addRow({
-      bookingId: item.bookingNumber,
-
-      ticketId: item.ticketNumber,
-
       name: item.attendee?.name || "-",
 
       mobile: item.attendee?.mobileNumber || "-",
 
-      passDate: passDates || "-",
-
-      scannedAt: item.scannedAt
-        ? new Date(item.scannedAt).toLocaleString("en-GB")
+      scannedBy: item.scannedBy
+        ? scannedByNameMap[String(item.scannedBy)] || "-"
         : "-",
+
+      // Always IST, whatever timezone the server runs in, so the Excel
+      // time matches what the screen shows.
+      scannedAt: item.scannedAt
+        ? new Date(item.scannedAt).toLocaleString("en-GB", {
+            timeZone: "Asia/Kolkata",
+          })
+        : "-",
+
+      bookingId: item.bookingNumber,
+
+      ticketId: item.ticketNumber,
+
+      passDate: passDates || "-",
 
       qrImage: item.qrImage || "-",
 

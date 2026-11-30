@@ -152,6 +152,12 @@ const checkInQr = async ({ qrToken, scannedBy }) => {
     throw new AppError("Ticket not found.", 404);
   }
 
+  // A deleted booking's tickets must never be let in, even if check-in is
+  // called directly without going through verify first.
+  if (ticket.bookingId && ticket.bookingId.isDeleted) {
+    throw new AppError("This booking has been cancelled.", 400);
+  }
+
   // 3. Status Validation (unchanged)
   if (ticket.status === "Used") {
     throw new AppError("This ticket has already been checked in.", 400);
@@ -161,12 +167,27 @@ const checkInQr = async ({ qrToken, scannedBy }) => {
     throw new AppError("This ticket has been cancelled.", 400);
   }
 
-  // 4. Update Ticket (unchanged)
-  ticket.status = "Used";
-  ticket.scannedAt = new Date();
-  ticket.scannedBy = scannedBy;
+  // 4. Update Ticket — atomically.
+  // The status checks above and the write below used to be two separate
+  // steps (find, then save), so two Checkers scanning the same QR at the
+  // same moment could both pass the checks and both be let in, with the
+  // second one overwriting scannedBy/scannedAt. The filter below makes
+  // the database itself accept only the FIRST write: it only matches a
+  // ticket that is still not Used / Cancelled, so the second scanner
+  // gets the normal "already checked in" error.
+  const checkedIn = await BookingTicket.findOneAndUpdate(
+    { _id: ticket._id, status: { $nin: ["Used", "Cancelled"] } },
+    { $set: { status: "Used", scannedAt: new Date(), scannedBy } },
+    { new: true }
+  );
 
-  await ticket.save();
+  if (!checkedIn) {
+    throw new AppError("This ticket has already been checked in.", 400);
+  }
+
+  ticket.status = checkedIn.status;
+  ticket.scannedAt = checkedIn.scannedAt;
+  ticket.scannedBy = checkedIn.scannedBy;
 
   // 5. Return Response DTO
   // Mirrors verifyQr's DTO shape below so the frontend gets the same
