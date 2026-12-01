@@ -2,6 +2,7 @@ const Event = require("../models/event.model.js");
 const Booking = require("../models/booking.model.js");
 const BookingTicket = require("../models/bookingTicket.model.js");
 const TicketType = require("../models/ticketType.model.js");
+const Crew = require("../models/crew.model.js");
 
 // Get Active Event
 // An event is "currently running" while isActive === true AND its
@@ -214,6 +215,28 @@ const getBookingCounts = async (eventId) => {
     }));
 };
 
+// Crew Counts (Day Wise)
+// Crew members of the ONE event shown on the dashboard, counted per day
+// they were added - the same shape as getBookingCounts above, so the
+// "Crew Counts" card works for active AND expired events alike (an
+// expired event's crew stays until the event itself is deleted).
+const getCrewCounts = async (eventId) => {
+    const data = await Crew.aggregate([
+        { $match: { eventId, isDeleted: false } },
+        {
+            $group: {
+                _id: {
+                    $dateToString: { format: "%Y-%m-%d", date: "$createdAt" },
+                },
+                count: { $sum: 1 },
+            },
+        },
+        { $sort: { _id: 1 } },
+    ]);
+
+    return data.map((item) => ({ date: item._id, count: item.count }));
+};
+
 // Total Booking Details (Day Wise)
 const getTotalBookingDetails = async (eventId) => {
     const bookings = await Booking.find({
@@ -378,6 +401,7 @@ const getDashboardCounts = async (eventId) => {
             totalPassAmount: 0,
             passBookingCounts: [],
             bookingCounts: [],
+            crewCounts: [],
             totalBookingDetails: [],
             totalBookings: 0,
             registeredTickets: 0,
@@ -399,6 +423,7 @@ const getDashboardCounts = async (eventId) => {
     const totalBookingDetails = await getTotalBookingDetails(
         activeEvent._id
     );
+    const crewCounts = await getCrewCounts(activeEvent._id);
 
     return {
         activeEvent,
@@ -416,6 +441,7 @@ const getDashboardCounts = async (eventId) => {
         // Ticket-Type-wise breakdown: [{ ticketTypeId, ticketName, qty, amount }]
         passBookingCounts: totalPassResult.passBookingCounts,
         bookingCounts,
+        crewCounts,
         totalBookingDetails,
         ...dashboardCounts,
     };

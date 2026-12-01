@@ -37,7 +37,43 @@ const checkInQr = async (req, res, next) => {
     next(error);
   }
 };
+
+// ================= FACE MATCH (search only, nothing is checked in) =================
+const faceMatch = async (req, res, next) => {
+  try {
+    const result = await qrService.faceMatch({ descriptor: req.body.descriptor });
+
+    return res.status(200).json({
+      success: true,
+      message: "Face search completed.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ================= FACE CHECK-IN =================
+const faceCheckIn = async (req, res, next) => {
+  try {
+    const result = await qrService.faceCheckIn({
+      ticketId: req.body.ticketId,
+      scannedBy: req.user._id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Ticket checked in successfully.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   verifyQr,
-   checkInQr,
+  checkInQr,
+  faceMatch,
+  faceCheckIn,
 };

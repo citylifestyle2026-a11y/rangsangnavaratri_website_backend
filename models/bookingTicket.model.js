@@ -156,6 +156,25 @@ const bookingTicketSchema = new mongoose.Schema(
         type: Date,
         default: null,
       },
+
+      // ---- Face Scan (Scanner app) ----
+      // 128-number "fingerprint" of the attendee's profile photo, made by
+      // scripts/buildFaceData.js. Hidden from every normal query
+      // (select: false) so it is never sent to a browser / app.
+      faceDescriptor: {
+        type: [Number],
+        default: undefined,
+        select: false,
+      },
+
+      // The profileImage URL the fingerprint was made from. If the photo
+      // is replaced later, this no longer equals profileImage and the old
+      // fingerprint is ignored until the script is run again.
+      faceSourceImage: {
+        type: String,
+        default: "",
+        select: false,
+      },
     },
   },
   {

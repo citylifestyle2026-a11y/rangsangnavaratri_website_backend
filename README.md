@@ -1,121 +1,38 @@
-# Event Management CRM — Backend
+# Backend patch - Face Scan (Navratri backend)
 
-Initial backend project setup only. No authentication or business modules yet.
+QR Scan mate backend ma kai badalvanu nathi. **Face Scan** mate aa files tamara backend
+ma same path par replace karo:
 
-## Tech Stack
-- Node.js
-- Express.js
-- MongoDB + Mongoose
-- JWT (dependency installed, not wired up yet)
-- CommonJS module system
+| File | Shu umeryu |
+|---|---|
+| `models/bookingTicket.model.js` | `attendee.faceDescriptor` ane `attendee.faceSourceImage` (bane `select: false`, kyarey client ne nathi jata) |
+| `services/qr.service.js` | `faceMatch`, `faceCheckIn` (+ pehlano atomic check-in fix) |
+| `controllers/qr.controller.js` | 2 navi handlers |
+| `validators/qr.validation.js` | 2 navi validations |
+| `routes/qr.routes.js` | `POST /api/qr/face-match`, `POST /api/qr/face-check-in` (QR jevi j permission: admin / checker "QR Pass") |
+| `scripts/buildFaceData.js` | photo -> fingerprint banavvani script |
 
-## Folder Structure
-```
-event-management-backend/
-├── config/
-│   └── db.js                    # MongoDB connection
-├── controllers/
-│   └── auth.controller.js       # login, getProfile
-├── middlewares/
-│   ├── auth.middleware.js       # JWT verification (protect)
-│   └── validate.middleware.js   # express-validator result handler
-├── models/
-│   └── User.js                  # User schema, password hashing, comparePassword
-├── routes/
-│   ├── health.routes.js         # GET /api/health
-│   └── auth.routes.js           # POST /api/auth/login, GET /api/auth/profile
-├── scripts/
-│   └── seedAdmin.js             # dev-only script to create a test user
-├── utils/
-│   ├── AppError.js              # operational error class
-│   ├── asyncHandler.js          # wraps async controllers/middleware
-│   └── generateToken.js         # JWT signing
-├── validators/
-│   └── auth.validator.js        # express-validator rules for login
-├── app.js                       # Express app configuration
-├── server.js                    # App entry point, connects DB then starts server
-├── package.json
-├── .env                         # local environment variables (not committed)
-└── .env.example                 # template for required environment variables
+Navi npm package live server par NATHI joiti.
+
+## Fingerprint banavo (tamara computer par)
+
+Backend folder ma (`.env` ma `MONGO_URI` ane `PUBLIC_API_URL` hovu joiye):
+
+```bash
+npm i --no-save @vladmandic/face-api @tensorflow/tfjs-node
+node scripts/buildFaceData.js
 ```
 
-## Setup
+- Fakt navi / badlayeli photo vala tickets process thay. Badha fari mate `--all`.
+- Photo badlay to junu fingerprint automatic ignore thay (faceSourceImage != profileImage)
+  jya sudhi script fari na chalo.
+- Navi registrations aave tyare script fari chalavo (jem ke event na dar divase savare).
+- Photo ma face na male tene script yaad kare, ane list print kare - te guest QR vaapre.
+- `@tensorflow/tfjs-node` install na thay to Node 20 LTS vapro.
 
-1. Install dependencies
-   ```
-   npm install
-   ```
+## Match no niyam
 
-2. Copy the example env file and fill in real values
-   ```
-   cp .env.example .env
-   ```
-
-3. Start MongoDB locally, or point `MONGO_URI` at your Atlas/remote cluster.
-
-4. Create a test user (no register endpoint exists yet, so this is the only way in)
-   ```
-   npm run seed:admin
-   ```
-   Uses `SEED_ADMIN_NAME` / `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `.env` if set, otherwise falls back to `admin@example.com` / `Admin@123`.
-
-5. Run in development (auto-restarts on file changes)
-   ```
-   npm run dev
-   ```
-
-   Or run normally:
-   ```
-   npm start
-   ```
-
-## Health Check
-
-```
-GET /api/health
-```
-
-Response:
-```json
-{
-  "success": true,
-  "message": "Server Running Successfully"
-}
-```
-
-## Authentication
-
-### POST /api/auth/login
-Body:
-```json
-{
-  "email": "admin@example.com",
-  "password": "Admin@123"
-}
-```
-Success response (200):
-```json
-{
-  "success": true,
-  "message": "Login successful",
-  "token": "<jwt>",
-  "user": { "id": "...", "name": "...", "email": "...", "role": "admin" }
-}
-```
-Validation errors return `422`. Wrong credentials return `401`.
-
-### GET /api/auth/profile
-Requires header: `Authorization: Bearer <token>`
-
-Success response (200):
-```json
-{
-  "success": true,
-  "message": "Profile fetched successfully",
-  "user": { "id": "...", "name": "...", "email": "...", "role": "...", "isActive": true, "createdAt": "..." }
-}
-```
-Missing/invalid/expired token returns `401`.
-
-Only these two auth endpoints exist so far — no register, no user management, no event APIs yet.
-
+- Fakt chalu event (active + pachhi nathi puro thayo) na Active / Used tickets ma search.
+- Ek j vyakti na ghana tickets (alag raat) hoy to "Active" ane aaj ni passDate vado ticket pasand thay.
+- Auto-entry fakt tyare j jyare match clear hoy ane biji alag vyakti jevo na lage.
+  Nahi to app "Not recognised" kahe ane guest QR vapre.

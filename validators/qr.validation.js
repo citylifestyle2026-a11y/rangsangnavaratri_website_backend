@@ -20,6 +20,21 @@ exports.checkInQrValidation = [
     .withMessage("QR Token must be a string"),
 ];
 
+// ================= FACE MATCH =================
+exports.faceMatchValidation = [
+  body("descriptor")
+    .isArray({ min: 128, max: 128 })
+    .withMessage("Face data must be exactly 128 numbers"),
+  body("descriptor.*")
+    .isFloat({ min: -5, max: 5 })
+    .withMessage("Face data must be numbers"),
+];
+
+// ================= FACE CHECK-IN =================
+exports.faceCheckInValidation = [
+  body("ticketId").isMongoId().withMessage("Invalid ticket id"),
+];
+
 // ================= VALIDATION RESULT =================
 exports.validate = (req, res, next) => {
   const errors = validationResult(req);
