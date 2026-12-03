@@ -53,7 +53,7 @@ const createAdminValidation = [
 // are intentionally NOT part of this validator (password reset/email
 // verification are a later phase; status/role are not editable by the
 // Admin themself). email/mobile are `required` on the Admin schema
-// (unlike the optional User.email), so unlike updateUserValidation these
+// (unlike the optional Staff.email), so unlike updateStaffValidation these
 // are NOT allowed to be falsy/blank when provided — an Admin can leave a
 // field out of the request to keep it unchanged, but cannot send an
 // empty string to clear it.
@@ -88,7 +88,7 @@ const updateAdminValidation = [
 ];
 
 // Validation Result
-// Same shape as the `validate` already exported by user.validator.js /
+// Same shape as the `validate` already exported by staff.validator.js /
 // event.validator.js / ticketType.validator.js — surfaces the first
 // field error as `message` (what the frontend's error handling reads)
 // while still returning the full `errors` array.

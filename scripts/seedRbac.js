@@ -4,7 +4,7 @@ const mongoose = require("mongoose");
 const connectDB = require("../config/db");
 const Permission = require("../models/permission.model");
 const Role = require("../models/role.model");
-const User = require("../models/user.model");
+const User = require("../models/staff.model");
 const { PERMISSION_CATALOG, CHECKER_DEFAULT_PERMISSIONS } = require("../utils/rbac");
 
 // Creates (or refreshes) the permissions the application needs and the two

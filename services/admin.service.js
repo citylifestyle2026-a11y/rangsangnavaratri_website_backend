@@ -100,7 +100,7 @@ const updateAdminRecord = async (adminId, data) => {
 
   // Uniqueness checks scoped to the Admin collection only, excluding this
   // same admin's own document — mirrors the existing duplicate-check
-  // pattern in userService.updateUser.
+  // pattern in staffService.updateStaff.
   if (email && email.toLowerCase() !== admin.email) {
     const emailExists = await Admin.findOne({
       email: email.toLowerCase(),
@@ -162,7 +162,7 @@ const deleteAdmin = async (adminId, requestingAdminId) => {
     throw new AppError("Admin not found", 404);
   }
 
-  // Same local-storage cleanup pattern as userService.deleteUser — remove
+  // Same local-storage cleanup pattern as staffService.deleteStaff — remove
   // the profile photo file from disk before the document itself is
   // deleted, so no orphaned image is left behind in uploads/admins.
   if (admin.profileImagePublicId) {

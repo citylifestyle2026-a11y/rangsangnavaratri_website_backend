@@ -4,7 +4,7 @@ const morgan = require("morgan");
 const path = require("path");
 const healthRoutes = require("./routes/health.routes");
 const authRoutes = require("./routes/auth.routes");
-const userRoutes = require("./routes/user.routes");
+const staffRoutes = require("./routes/staff.routes");
 const adminRoutes = require("./routes/admin.routes");
 const eventRoutes = require('./routes/event.routes');
 const ticketTypeRoutes = require("./routes/ticketType.routes");
@@ -51,8 +51,9 @@ if (process.env.NODE_ENV !== "production") {
 // ---------- Routes ----------
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
-//users
-app.use("/api/users", userRoutes);
+// Staff management; /api/users remains for existing clients.
+app.use("/api/staff", staffRoutes);
+app.use("/api/users", staffRoutes);
 // admin management (was previously missing here — routes/admin.routes.js
 // already implements GET/POST/PUT for Admin Management and Edit
 // Profile-by-Super-Admin, it just was never mounted, hence every

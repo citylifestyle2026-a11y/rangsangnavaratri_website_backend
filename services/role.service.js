@@ -1,6 +1,6 @@
 const Role = require("../models/role.model");
 const Permission = require("../models/permission.model");
-const User = require("../models/user.model");
+const User = require("../models/staff.model");
 const AppError = require("../utils/AppError");
 const { escapeRegex, parsePaging, cleanName, cleanIds } = require("../utils/rbacHelpers");
 

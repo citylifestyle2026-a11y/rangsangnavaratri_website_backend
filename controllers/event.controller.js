@@ -1,7 +1,7 @@
 const bcrypt = require("bcrypt");
 const eventService = require("../services/event.service");
 const Admin = require("../models/admin.model");
-const User = require("../models/user.model");
+const User = require("../models/staff.model");
 //create event
 exports.createEvent = async (req, res, next) => {
   try {

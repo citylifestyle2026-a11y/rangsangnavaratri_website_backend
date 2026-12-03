@@ -2,7 +2,7 @@ const jwt = require("jsonwebtoken");
 const asyncHandler = require("../utils/asyncHandler");
 const AppError = require("../utils/AppError");
 
-const User = require("../models/user.model");
+const User = require("../models/staff.model");
 const Admin = require("../models/admin.model");
 const { resolveAccess, ROLE_POPULATE } = require("../utils/rbac");
 

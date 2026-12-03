@@ -344,7 +344,7 @@ const updateContactValidation = [
 
 // Validation Result
 // Same shape already used by event.validator.js / ticketType.validator.js /
-// user.validator.js / admin.validator.js — surfaces the first field
+// staff.validator.js / admin.validator.js — surfaces the first field
 // error as `message` (what the frontend's error handling reads) while
 // still returning the full `errors` array.
 const validate = (req, res, next) => {

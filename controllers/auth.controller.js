@@ -1,7 +1,7 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const Admin = require("../models/admin.model");
-const User = require("../models/user.model");
+const User = require("../models/staff.model");
 const uploadImage = require("../utils/localUpload.util");
 const deleteImage = require("../utils/deleteLocalFile");
 const { sendPasswordResetOtpEmail } = require("../utils/email.util");
@@ -185,7 +185,7 @@ const getProfile = async (req,res) => {
         if (!user) {
             return res.status(404).json({
                 success:false,
-                message:"User not found",
+                message:"Staff not found",
             });
         }
 
@@ -229,7 +229,7 @@ const updateProfile = async (req, res) => {
         if (!account) {
             return res.status(404).json({
                 success:false,
-                message: isAdmin ? "Admin not found" : "User not found",
+                message: isAdmin ? "Admin not found" : "Staff not found",
             });
         }
 
@@ -319,7 +319,7 @@ const resetPassword = async (req, res) => {
         if (!account) {
             return res.status(404).json({
                 success:false,
-                message: isAdmin ? "Admin not found" : "User not found",
+                message: isAdmin ? "Admin not found" : "Staff not found",
             });
         }
 

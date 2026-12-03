@@ -1,17 +1,17 @@
 const express = require("express");
 const router = express.Router();
 
-const userController = require("../controllers/user.controller");
+const staffController = require("../controllers/staff.controller");
 const { protect } = require("../middlewares/auth.middleware");
 const { requirePermission } = require("../middlewares/authorize.middleware");
 const upload = require("../middlewares/upload.middleware");
 const {
-  createUserValidation,
-  updateUserValidation,
+  createStaffValidation,
+  updateStaffValidation,
   validate,
-} = require("../validators/user.validator");
+} = require("../validators/staff.validator");
 
-// Create User
+// Create Staff
 // Uses the 100 MB image upload middleware (middlewares/upload.middleware.js),
 // same as Admin profile and Registration photo uploads — the file is
 // re-encoded to WEBP and compressed by uploadToLocal before it's ever
@@ -21,33 +21,33 @@ router.post(
   protect,
   requirePermission("create user"),
   upload.largeImageUpload.single("profileImage"),
-  createUserValidation,
+  createStaffValidation,
   validate,
-  userController.createUser
+  staffController.createStaff
 );
-// get users
+// get staff
 router.get(
   "/",
   protect,
   requirePermission("read user"),
-  userController.getUsers
+  staffController.getStaffList
 );
-//update user
-// Same 100 MB image upload middleware as Create User above.
+// Update staff
+// Same 100 MB image upload middleware as Create Staff above.
 router.put(
   "/:id",
   protect,
   requirePermission("update user"),
   upload.largeImageUpload.single("profileImage"),
-  updateUserValidation,
+  updateStaffValidation,
   validate,
-  userController.updateUser
+  staffController.updateStaff
 );
-// delete users
+// Delete staff
 router.delete(
   "/:id",
   protect,
   requirePermission("delete user"),
-  userController.deleteUser
+  staffController.deleteStaff
 );
 module.exports = router;

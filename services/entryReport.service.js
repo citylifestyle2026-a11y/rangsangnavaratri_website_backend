@@ -1,6 +1,6 @@
 const BookingTicket = require("../models/bookingTicket.model");
 const Event = require("../models/event.model");
-const User = require("../models/user.model");
+const User = require("../models/staff.model");
 const Admin = require("../models/admin.model");
 const TicketType = require("../models/ticketType.model");
 const AppError = require("../utils/AppError");

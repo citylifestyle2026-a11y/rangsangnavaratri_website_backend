@@ -5,8 +5,8 @@ const {
   toLocalMobileSanitizer,
 } = require("../utils/normalizeMobileNumber");
 
-// Create User Validation
-const createUserValidation = [
+// Create Staff Validation
+const createStaffValidation = [
   body("name")
     .trim()
     .notEmpty()
@@ -60,7 +60,7 @@ const createUserValidation = [
   // Optional on create — a Checker can be created with no permissions
   // yet and have them assigned later via update. Accepts either a real
   // array (JSON) or repeated form fields (multipart), matching how the
-  // rest of createUserValidation already tolerates both.
+  // rest of createStaffValidation already tolerates both.
   body("permissions")
     .optional()
     .custom((value) => {
@@ -83,7 +83,7 @@ const createUserValidation = [
     }),
 ];
 
-// Update User Validation
+// Update Staff Validation
 // The update route previously had no validation middleware at all — every
 // field went straight from req.body into the service with only Mongoose's
 // own schema validators as a backstop. In particular, if a password was
@@ -92,7 +92,7 @@ const createUserValidation = [
 // no matching confirmation at all). All fields are optional here since an
 // update may only touch a subset of fields — password/confirmPassword are
 // only cross-checked when a password is actually being set.
-const updateUserValidation = [
+const updateStaffValidation = [
   body("name")
     .optional()
     .trim()
@@ -190,7 +190,7 @@ const validate = (req, res, next) => {
 };
 
 module.exports = {
-  createUserValidation,
-  updateUserValidation,
+  createStaffValidation,
+  updateStaffValidation,
   validate,
 };

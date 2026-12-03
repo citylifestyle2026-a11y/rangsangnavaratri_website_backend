@@ -83,7 +83,7 @@ const upload = buildUploadMiddleware(5 * 1024 * 1024); // 5 MB
 // Shared by every "profile photo" style upload route that now allows
 // images up to 100 MB:
 //   - routes/auth.routes.js           PUT /profile              (Admin profile photo)
-//   - routes/user.routes.js           POST /, PUT /:id           (User profile photo)
+//   - routes/staff.routes.js          POST /, PUT /:id           (Staff profile photo)
 //   - routes/bookingTicket.routes.js  PUT /register-user/:ticketId  (Private Registration attendee photo, staff-authenticated)
 //   - routes/publicRegistration.routes.js  PUT /:token  (Public Registration attendee photo, no-login)
 // Same storage + fileFilter as the default upload middleware above, so

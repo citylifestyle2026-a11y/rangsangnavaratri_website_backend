@@ -1,4 +1,4 @@
-const User = require("../models/user.model");
+const User = require("../models/staff.model");
 const AppError = require("../utils/AppError");
 const { normalizeMobileSearchTerm } = require("../utils/normalizeMobileNumber");
 const uploadImage = require("../utils/localUpload.util");
@@ -13,19 +13,19 @@ const legacyFromRole = (role) =>
     ? toLegacyPermissions((role.permissions || []).map((p) => p.name))
     : [];
 
-// What the Users list / forms receive: `role` stays "checker" (account type),
+// What the Staff list / forms receive: `role` stays "checker" (account type),
 // `roleId` is the Role's id and `roleName` its name.
-const presentUser = (userDoc) => {
-  const user = userDoc.toObject ? userDoc.toObject() : { ...userDoc };
-  const role = user.roleId && typeof user.roleId === "object" && user.roleId.name ? user.roleId : null;
+const presentStaff = (staffDoc) => {
+  const staff = staffDoc.toObject ? staffDoc.toObject() : { ...staffDoc };
+  const role = staff.roleId && typeof staff.roleId === "object" && staff.roleId.name ? staff.roleId : null;
 
-  user.roleName = role ? role.name : user.role || "checker";
-  user.roleId = user.roleId ? user.roleId._id || user.roleId : null;
+  staff.roleName = role ? role.name : staff.role || "checker";
+  staff.roleId = staff.roleId ? staff.roleId._id || staff.roleId : null;
 
-  return user;
+  return staff;
 };
-// create user
-const createUser = async (creator, data, file) => {
+// create staff
+const createStaff = async (creator, data, file) => {
   if (!creator?._id) {
     throw new AppError("Authenticated creator is required", 401);
   }
@@ -78,19 +78,19 @@ const createUser = async (creator, data, file) => {
     );
 
     // TEMP DEBUG — remove after confirming upload works
-    console.log("[DEBUG] createUser local upload result:", uploadedImage);
+    console.log("[DEBUG] createStaff local upload result:", uploadedImage);
 
     profileImage = uploadedImage.url;
     profileImagePublicId = uploadedImage.public_id;
   }
 
   // TEMP DEBUG — remove after confirming upload works
-  console.log("[DEBUG] createUser before User.create ->", {
+  console.log("[DEBUG] createStaff before User.create ->", {
     profileImage,
     profileImagePublicId,
   });
 
-  const user = await User.create({
+  const staff = await User.create({
     name,
     mobile,
     email,
@@ -104,12 +104,12 @@ const createUser = async (creator, data, file) => {
     createdByModel: creator.role === "admin" ? "Admin" : "User",
   });
 
-  await user.populate("roleId", "name");
+  await staff.populate("roleId", "name");
 
-  return presentUser(user);
+  return presentStaff(staff);
 };
-// get user
-const getUsers = async (query) => {
+// get staff
+const getStaffList = async (query) => {
   const page = parseInt(query.page) || 1;
   const limit = parseInt(query.limit) || 10;
   // A full number typed as "+91 98765 43210" / "919876543210" still finds
@@ -132,7 +132,7 @@ const getUsers = async (query) => {
     ];
   }
 
-  const users = await User.find(filter)
+  const staffList = await User.find(filter)
     .select("-password")
     .populate("createdBy", "name")
     .populate("roleId", "name")
@@ -143,7 +143,7 @@ const getUsers = async (query) => {
   const total = await User.countDocuments(filter);
 
   return {
-    users: users.map(presentUser),
+    users: staffList.map(presentStaff),
     pagination: {
       total,
       page,
@@ -152,8 +152,8 @@ const getUsers = async (query) => {
     },
   };
 };
-// update user
-const updateUser = async (id, data, file) => {
+// update staff
+const updateStaff = async (id, data, file) => {
   const {
     name,
     mobile,
@@ -162,14 +162,14 @@ const updateUser = async (id, data, file) => {
     status,
   } = data;
 
-  const user = await User.findById(id);
+  const staff = await User.findById(id);
 
-  if (!user) {
-    throw new AppError("User not found", 404);
+  if (!staff) {
+    throw new AppError("Staff not found", 404);
   }
 
   // Mobile Duplicate Check
-  if (mobile && mobile !== user.mobile) {
+  if (mobile && mobile !== staff.mobile) {
     const mobileExists = await User.findOne({
       mobile,
       _id: { $ne: id },
@@ -181,7 +181,7 @@ const updateUser = async (id, data, file) => {
   }
 
   // Email Duplicate Check
-  if (email && email !== user.email) {
+  if (email && email !== staff.email) {
     const emailExists = await User.findOne({
       email,
       _id: { $ne: id },
@@ -192,8 +192,8 @@ const updateUser = async (id, data, file) => {
     }
   }
 
-  let profileImage = user.profileImage;
-  let profileImagePublicId = user.profileImagePublicId;
+  let profileImage = staff.profileImage;
+  let profileImagePublicId = staff.profileImagePublicId;
 
   if (file) {
     if (profileImagePublicId) {
@@ -206,14 +206,14 @@ const updateUser = async (id, data, file) => {
     );
 
     // TEMP DEBUG — remove after confirming upload works
-    console.log("[DEBUG] updateUser local upload result:", uploadedImage);
+    console.log("[DEBUG] updateStaff local upload result:", uploadedImage);
 
     profileImage = uploadedImage.url;
     profileImagePublicId = uploadedImage.public_id;
   }
 
   // TEMP DEBUG — remove after confirming upload works
-  console.log("[DEBUG] updateUser before findByIdAndUpdate ->", {
+  console.log("[DEBUG] updateStaff before findByIdAndUpdate ->", {
     profileImage,
     profileImagePublicId,
   });
@@ -230,7 +230,7 @@ const updateUser = async (id, data, file) => {
     };
   }
 
-  const updatedUser = await User.findByIdAndUpdate(
+  const updatedStaff = await User.findByIdAndUpdate(
     id,
     {
       name,
@@ -250,26 +250,26 @@ const updateUser = async (id, data, file) => {
     .select("-password")
     .populate("roleId", "name");
 
-  return presentUser(updatedUser);
+  return presentStaff(updatedStaff);
 };
 // delete
-const deleteUser = async (id) => {
-  const user = await User.findById(id);
+const deleteStaff = async (id) => {
+  const staff = await User.findById(id);
 
-  if (!user) {
-    throw new AppError("User not found", 404);
+  if (!staff) {
+    throw new AppError("Staff not found", 404);
   }
-  if (user.profileImagePublicId) {
-    await deleteImage(user.profileImagePublicId);
+  if (staff.profileImagePublicId) {
+    await deleteImage(staff.profileImagePublicId);
   }
 
   await User.findByIdAndDelete(id);
 
-  return user;
+  return staff;
 };
 module.exports = {
-  createUser,
-  getUsers,
-  updateUser,
-  deleteUser
+  createStaff,
+  getStaffList,
+  updateStaff,
+  deleteStaff
 };
