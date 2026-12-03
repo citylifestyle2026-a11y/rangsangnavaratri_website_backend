@@ -1,4 +1,11 @@
 const TicketType = require("../models/ticketType.model");
+const Event = require("../models/event.model");
+
+const getTicketTypeEvents = async () =>
+  Event.find({ isDeleted: { $ne: true } })
+    .select("_id title startDateTime endDateTime")
+    .sort({ startDateTime: -1, _id: -1 })
+    .lean();
 
 // Create Ticket Type
 // `createdBy` is accepted as its own argument (set by the controller from
@@ -102,6 +109,7 @@ const deleteTicketType = async (id) => {
   );
 };
 module.exports = {
+  getTicketTypeEvents,
   createTicketType,
   getAllTicketTypes,
   updateTicketType,

@@ -191,23 +191,22 @@ const updateEventValidation = [
 ];
 
 // Delete Event Validation
-// Manual delete requires the currently authenticated Admin to re-enter
+// Manual delete requires the currently authenticated account to re-enter
 // their own email + password (confirmation step happens on the
 // frontend before this request is ever sent). These are just
 // presence/format checks — the actual credential verification against
-// the authenticated admin happens in eventController.deleteEvent.
+// the authenticated account happens in eventController.deleteEvent.
 const deleteEventValidation = [
   body("email")
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage("Admin email is required")
     .isEmail()
     .withMessage("Please enter a valid email address"),
 
   body("password")
     .trim()
     .notEmpty()
-    .withMessage("Admin password is required"),
+    .withMessage("Account password is required"),
 ];
 
 // Validation Result

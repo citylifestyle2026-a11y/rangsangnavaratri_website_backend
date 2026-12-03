@@ -5,17 +5,20 @@ const roleController = require("../controllers/role.controller");
 const { protect } = require("../middlewares/auth.middleware");
 const authorize = require("../middlewares/authorize.middleware");
 
-// Role management is for Admin accounts only. (This route used to be open to
-// everyone and only returned a fixed "Checker" object — it now lists real roles.)
-router.use(protect, authorize("admin"));
-
-router.get("/", roleController.getRoles);
-router.post("/", roleController.createRole);
+// Admins pass requirePermission; other accounts need the matching grant on
+// their current Role, resolved by protect from the database.
+router.get("/", protect, authorize.requirePermission("read role"), roleController.getRoles);
+router.post("/", protect, authorize.requirePermission("create role"), roleController.createRole);
 
 // must stay above "/:id" so "delete-many" is not read as an id
-router.post("/delete-many", roleController.deleteManyRoles);
+router.post(
+  "/delete-many",
+  protect,
+  authorize.requirePermission("delete role"),
+  roleController.deleteManyRoles
+);
 
-router.put("/:id", roleController.updateRole);
-router.delete("/:id", roleController.deleteRole);
+router.put("/:id", protect, authorize.requirePermission("update role"), roleController.updateRole);
+router.delete("/:id", protect, authorize.requirePermission("delete role"), roleController.deleteRole);
 
 module.exports = router;

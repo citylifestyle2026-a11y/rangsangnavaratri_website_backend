@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { protect } = require("../middlewares/auth.middleware");
+const { requirePermission } = require("../middlewares/authorize.middleware");
 const companyCategoryController = require("../controllers/companycategory.controller");
 
 const {
@@ -9,6 +10,8 @@ const {
   updateCompanyCategoryValidation,
   validate,
 } = require("../validators/companycategory.validator");
+
+router.use(protect);
 
 // `protect` runs before validation, same convention as
 // contact.routes.js/event.routes.js/ticketType.routes.js — an
@@ -18,7 +21,7 @@ const {
 // Create Company Category
 router.post(
   "/create",
-  protect,
+  requirePermission("create contact"),
   createCompanyCategoryValidation,
   validate,
   companyCategoryController.createCompanyCategory
@@ -27,21 +30,21 @@ router.post(
 // Get All Company Categories — supports ?search=&sortBy=&sortOrder=&page=&limit=
 router.get(
   "/get-all-categories",
-  protect,
+  requirePermission("read contact", "create contact", "update contact"),
   companyCategoryController.getAllCompanyCategories
 );
 
 // Get Company Category By Id
 router.get(
   "/:id",
-  protect,
+  requirePermission("read contact"),
   companyCategoryController.getCompanyCategoryById
 );
 
 // Update Company Category
 router.put(
   "/:id/update",
-  protect,
+  requirePermission("update contact"),
   updateCompanyCategoryValidation,
   validate,
   companyCategoryController.updateCompanyCategory
@@ -50,7 +53,7 @@ router.put(
 // Delete Company Category (soft delete)
 router.delete(
   "/:id/delete",
-  protect,
+  requirePermission("delete contact"),
   companyCategoryController.deleteCompanyCategory
 );
 
