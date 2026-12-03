@@ -3,6 +3,60 @@ const Booking = require("../models/booking.model.js");
 const BookingTicket = require("../models/bookingTicket.model.js");
 const TicketType = require("../models/ticketType.model.js");
 const Crew = require("../models/crew.model.js");
+const Income = require("../models/income.model.js");
+const Expense = require("../models/expense.model.js");
+
+const roundMoney = (amount) => Math.round((Number(amount) || 0) * 100) / 100;
+
+const sumGrossEntries = async (Entry, eventId) => {
+    if (!eventId) {
+        return 0;
+    }
+
+    const [result] = await Entry.aggregate([
+        { $match: { eventId, isDeleted: { $ne: true } } },
+        {
+            $group: {
+                _id: null,
+                total: { $sum: { $ifNull: ["$amount", 0] } },
+            },
+        },
+    ]);
+
+    return roundMoney(result?.total);
+};
+
+const getDashboardFinancials = async (eventId) => {
+    const [income, expense, bookingResult] = await Promise.all([
+        sumGrossEntries(Income, eventId),
+        sumGrossEntries(Expense, eventId),
+        eventId
+            ? Booking.aggregate([
+                  {
+                      $match: {
+                          eventId,
+                          isDeleted: { $ne: true },
+                          bookingStatus: "Confirmed",
+                      },
+                  },
+                  {
+                      $group: {
+                          _id: null,
+                          total: { $sum: { $ifNull: ["$amount", 0] } },
+                      },
+                  },
+              ])
+            : Promise.resolve([]),
+    ]);
+    const bookingIncome = roundMoney(bookingResult[0]?.total);
+
+    return {
+        income,
+        bookingIncome,
+        expense,
+        balance: roundMoney(income + bookingIncome - expense),
+    };
+};
 
 // Get Active Event
 // An event is "currently running" while isActive === true AND its
@@ -388,10 +442,12 @@ const getDashboardCounts = async (eventId) => {
             isDeleted: { $ne: true },
         }).lean()
         : await getActiveEvent();
+    const financials = await getDashboardFinancials(activeEvent?._id);
 
     if (!activeEvent) {
         return {
             activeEvent: null,
+            ...financials,
             todayBooking: 0,
             todayPassBooking: 0,
             todayPassAmount: 0,
@@ -427,6 +483,7 @@ const getDashboardCounts = async (eventId) => {
 
     return {
         activeEvent,
+        ...financials,
         todayBooking,
         // Today's booked quantity + amount, ticket-type-wise breakdown.
         todayPassBooking: todayPassResult.totalQty,
@@ -448,4 +505,5 @@ const getDashboardCounts = async (eventId) => {
 };
 module.exports = {
     getDashboardSummary,
+    getDashboardFinancials,
 };

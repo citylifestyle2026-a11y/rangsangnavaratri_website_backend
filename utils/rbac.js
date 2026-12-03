@@ -12,7 +12,7 @@ const CRUD = ["read", "create", "update", "delete"];
 
 const PERMISSION_CATALOG = [
   "read dashboard",
-  ...["event", "ticketType", "booking", "crew", "crewCategory", "user", "role", "permission"].flatMap(
+  ...["event", "ticketType", "booking", "contact", "crew", "crewCategory", "user", "role", "permission"].flatMap(
     (resource) => CRUD.map((action) => `${action} ${resource}`)
   ),
   "read entryReport",
@@ -46,7 +46,7 @@ const toLegacyPermissions = (names = []) =>
  *   - Users without a Role yet (created before roles existed): their old
  *     `permissions` array, translated to the new names.
  */
-const resolveAccess = (account) => {
+const resolveAccess = (account, assignedRoleId = account?.roleId) => {
   if (!account) {
     return { permissionNames: [], legacyPermissions: [], roleName: null };
   }
@@ -70,6 +70,12 @@ const resolveAccess = (account) => {
       legacyPermissions: toLegacyPermissions(permissionNames),
       roleName: populatedRole.name,
     };
+  }
+
+  // A dangling roleId is not a legacy account: its former cached permission
+  // array must not keep granting access after the role relationship is lost.
+  if (assignedRoleId) {
+    return { permissionNames: [], legacyPermissions: [], roleName: null };
   }
 
   const legacy = Array.isArray(account.permissions) ? account.permissions : [];

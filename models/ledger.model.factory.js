@@ -47,6 +47,12 @@ const buildTagModel = (modelName) => {
 const buildEntryModel = (modelName, tagModelName) => {
   const schema = new mongoose.Schema(
     {
+      eventId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Event",
+        required: [true, "Event is required"],
+      },
+
       tag: {
         type: mongoose.Schema.Types.ObjectId,
         ref: tagModelName,
@@ -80,6 +86,7 @@ const buildEntryModel = (modelName, tagModelName) => {
   );
 
   schema.index({ isDeleted: 1, createdAt: -1 });
+  schema.index({ isDeleted: 1, eventId: 1, createdAt: -1 });
   schema.index({ isDeleted: 1, tag: 1 });
 
   return mongoose.model(modelName, schema);

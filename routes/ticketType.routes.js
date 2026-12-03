@@ -8,24 +8,37 @@ const {
     validate,
 } = require("../validators/ticketType.validator");
 const { protect } = require("../middlewares/auth.middleware");
+const { requirePermission } = require("../middlewares/authorize.middleware");
+
+router.use(protect);
+
+router.get(
+    "/events",
+    requirePermission("read ticketType"),
+    ticketTypeController.getTicketTypeEvents
+);
 
 // `protect` now runs first, matching the pattern used in event.routes.js —
 // previously validation ran before auth, which meant an unauthenticated
 // caller could trigger (and see) field-level validation errors.
 router.post(
     "/create",
-    protect,
+    requirePermission("create ticketType"),
     createTicketTypeValidation,
     validate,
     ticketTypeController.createTicketType
 );
 // get event 
-router.get("/get-all-ticket-types/:eventId", protect, ticketTypeController.getAllTicketTypes);
+router.get(
+    "/get-all-ticket-types/:eventId",
+    requirePermission("read ticketType"),
+    ticketTypeController.getAllTicketTypes
+);
 
 // update api
 router.put(
     "/update/:id",
-    protect,
+    requirePermission("update ticketType"),
     updateTicketTypeValidation,
     validate,
     ticketTypeController.updateTicketType
@@ -33,7 +46,7 @@ router.put(
 // delete
 router.delete(
     "/delete/:id",
-    protect,
+    requirePermission("delete ticketType"),
     ticketTypeController.deleteTicketType
 );
 module.exports = router;

@@ -113,8 +113,9 @@ const login = async (req, res) => {
         // What this person may do comes from their Role. `permissions` keeps
         // the two names the frontend already understands ("Entry Report",
         // "QR Pass"); `permissionNames` is the full list.
+        const assignedRoleId = user.roleId;
         await user.populate(ROLE_POPULATE);
-        const access = resolveAccess(user);
+        const access = resolveAccess(user, assignedRoleId);
 
         const userToken = jwt.sign(
             {
@@ -179,9 +180,7 @@ const getProfile = async (req,res) => {
             });
         }
 
-        const user = await User.findById(req.user.id)
-            .select("-password")
-            .populate(ROLE_POPULATE);
+        const user = await User.findById(req.user.id).select("-password");
 
         if (!user) {
             return res.status(404).json({
@@ -190,7 +189,9 @@ const getProfile = async (req,res) => {
             });
         }
 
-        const access = resolveAccess(user);
+        const assignedRoleId = user.roleId;
+        await user.populate(ROLE_POPULATE);
+        const access = resolveAccess(user, assignedRoleId);
 
         return res.status(200).json({
             success:true,
@@ -262,8 +263,21 @@ const updateProfile = async (req, res) => {
 
         await account.save();
 
+        const assignedRoleId = isAdmin ? null : account.roleId;
+        if (!isAdmin) {
+            await account.populate(ROLE_POPULATE);
+        }
+
         const updatedAccount = account.toObject();
         delete updatedAccount.password;
+
+        if (!isAdmin) {
+            const access = resolveAccess(account, assignedRoleId);
+            updatedAccount.roleId = account.roleId ? account.roleId._id : null;
+            updatedAccount.roleName = access.roleName;
+            updatedAccount.permissions = access.legacyPermissions;
+            updatedAccount.permissionNames = access.permissionNames;
+        }
 
         return res.status(200).json({
             success:true,

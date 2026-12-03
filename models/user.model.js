@@ -98,8 +98,13 @@ const userSchema = new Schema(
 
     createdBy: {
       type: Schema.Types.ObjectId,
-      ref: 'Admin', // reference to the Admin model used for JWT authentication
+      refPath: 'createdByModel',
       required: [true, 'createdBy (admin id) is required'],
+    },
+    createdByModel: {
+      type: String,
+      enum: ['Admin', 'User'],
+      default: 'Admin',
     },
 
     // ================= FORGOT PASSWORD (OTP, via email) =================

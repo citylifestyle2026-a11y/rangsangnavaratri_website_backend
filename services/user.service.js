@@ -11,7 +11,7 @@ const { toLegacyPermissions } = require("../utils/rbac");
 const legacyFromRole = (role) =>
   role
     ? toLegacyPermissions((role.permissions || []).map((p) => p.name))
-    : ["QR Pass", "Entry Report"];
+    : [];
 
 // What the Users list / forms receive: `role` stays "checker" (account type),
 // `roleId` is the Role's id and `roleName` its name.
@@ -25,9 +25,9 @@ const presentUser = (userDoc) => {
   return user;
 };
 // create user
-const createUser = async (admin, data, file) => {
-  if (!admin || admin.role !== "admin") {
-    throw new AppError("Only Admin can create users", 403);
+const createUser = async (creator, data, file) => {
+  if (!creator?._id) {
+    throw new AppError("Authenticated creator is required", 401);
   }
 
   const {
@@ -100,7 +100,8 @@ const createUser = async (admin, data, file) => {
     roleId: role ? role._id : null,
     permissions,
     profileImagePublicId,
-    createdBy: admin._id
+    createdBy: creator._id,
+    createdByModel: creator.role === "admin" ? "Admin" : "User",
   });
 
   await user.populate("roleId", "name");

@@ -9,12 +9,15 @@ const {
 } = require("../validators/booking.validator");
 
 const { protect } = require("../middlewares/auth.middleware");
+const { requirePermission } = require("../middlewares/authorize.middleware");
 const { csvUpload } = require("../middlewares/upload.middleware");
+
+router.use(protect);
 
 // Create Booking
 router.post(
   "/create",
-  protect,
+  requirePermission("create booking"),
   createBookingValidation,
   validate,
   bookingController.createBooking
@@ -27,7 +30,7 @@ router.post(
 // POST /create, since this reuses bookingService.createBooking internally.
 router.post(
   "/import-csv",
-  protect,
+  requirePermission("create booking"),
   csvUpload.single("file"),
   bookingController.importBookingsCsv
 );
@@ -36,7 +39,7 @@ router.post(
 // that share a mobile number.
 router.post(
   "/import-csv/check",
-  protect,
+  requirePermission("create booking"),
   csvUpload.single("file"),
   bookingController.checkBookingsCsv
 );
@@ -44,28 +47,28 @@ router.post(
 // Get All Bookings
 router.get(
   "/get-all-bookings",
-  protect,
+  requirePermission("read booking"),
   bookingController.getAllBookings
 );
 
 // Export Bookings
 router.get(
   "/export",
-  protect,
+  requirePermission("read booking"),
   bookingController.exportBookingsController
 );
 
 // Delete Booking
 router.delete(
   "/delete/:id",
-  protect,
+  requirePermission("delete booking"),
   bookingController.deleteBooking
 );
 
 // Get Booking By ID
 router.get(
   "/:id",
-  protect,
+  requirePermission("read booking"),
   bookingController.getBookingById
 );
 

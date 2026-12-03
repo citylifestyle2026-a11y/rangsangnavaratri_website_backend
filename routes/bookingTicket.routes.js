@@ -4,6 +4,7 @@ const router = express.Router();
 
 const bookingTicketController = require("../controllers/bookingTicket.controller");
 const { protect } = require("../middlewares/auth.middleware");
+const { requirePermission } = require("../middlewares/authorize.middleware");
 const {
   registerUserValidation,
   validate,
@@ -12,6 +13,8 @@ const {
 const auth = require("../middlewares/auth.middleware");
 const upload = require("../middlewares/upload.middleware");
 
+router.use(protect);
+
 // ================= GET REGISTER USER (FOR EDIT PRE-FILL) =================
 // Was previously missing entirely — the frontend's getRegisterUserApi
 // (BookingUserModal.jsx) had no matching route, so that request always
@@ -19,7 +22,7 @@ const upload = require("../middlewares/upload.middleware");
 // file; no new validator needed since there is no body to validate.
 router.get(
   "/register-user/:ticketId",
-  protect,
+  requirePermission("read booking"),
   bookingTicketController.getRegisterUser
 );
 
@@ -30,7 +33,7 @@ router.get(
 // profile, etc.). Allowed image formats/types are unchanged.
 router.put(
   "/register-user/:ticketId",
-  protect,
+  requirePermission("update booking"),
   upload.registrationPhotoUpload.single("profileImage"),
   registerUserValidation,
   validate,
@@ -41,7 +44,7 @@ router.put(
 
 router.post(
   "/resend/:ticketId",
-  protect,
+  requirePermission("update booking"),
   bookingTicketController.resendTicket
 );
 

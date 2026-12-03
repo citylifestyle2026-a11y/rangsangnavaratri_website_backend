@@ -1,5 +1,14 @@
 const ticketTypeService = require("../services/ticketType.service");
 
+const getTicketTypeEvents = async (req, res, next) => {
+  try {
+    const events = await ticketTypeService.getTicketTypeEvents();
+    return res.status(200).json({ success: true, events });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Create Ticket Type
 // Follows the same pattern as eventService.createEvent(req.body, req.file, req.user.id):
 // the authenticated admin's id is passed as its own argument, never taken
@@ -95,6 +104,7 @@ const deleteTicketType = async (req, res, next) => {
   }
 };
 module.exports = {
+  getTicketTypeEvents,
   createTicketType,
   getAllTicketTypes,
   updateTicketType,

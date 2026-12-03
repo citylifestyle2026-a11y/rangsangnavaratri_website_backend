@@ -7,6 +7,13 @@ const createTagValidation = [
 ];
 
 const createEntryValidation = [
+  body("eventId")
+    .notEmpty()
+    .withMessage("Event is required")
+    .bail()
+    .isMongoId()
+    .withMessage("Invalid event"),
+
   body("tag")
     .notEmpty()
     .withMessage("Tag is required")
@@ -29,6 +36,8 @@ const createEntryValidation = [
 
 // Edit may send only a subset of fields.
 const updateEntryValidation = [
+  body("eventId").optional().isMongoId().withMessage("Invalid event"),
+
   body("tag").optional().isMongoId().withMessage("Invalid tag"),
 
   body("name").optional().trim().notEmpty().withMessage("Name is required"),

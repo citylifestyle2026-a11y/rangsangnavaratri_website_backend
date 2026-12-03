@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const AppError = require("../utils/AppError");
+const Event = require("../models/event.model");
 
 const CASE_INSENSITIVE_COLLATION = { locale: "en", strength: 2 };
 
@@ -82,11 +83,31 @@ const createLedgerService = ({ label, Entry, Tag, Payment }) => {
     }
   };
 
+  const assertEventExists = async (eventId) => {
+    if (!eventId) {
+      throw new AppError("Event is required", 400);
+    }
+    if (!isValidId(eventId)) {
+      throw new AppError("Invalid event ID", 400);
+    }
+
+    const event = await Event.findOne({
+      _id: eventId,
+      isDeleted: { $ne: true },
+    }).select("_id");
+
+    if (!event) {
+      throw new AppError("Event not found", 404);
+    }
+  };
+
   // ================= ENTRIES =================
   const createEntry = async (data, adminId) => {
     await assertTagExists(data.tag);
+    await assertEventExists(data.eventId);
 
     const entry = await Entry.create({
+      eventId: data.eventId,
       tag: data.tag,
       name: data.name,
       amount: round2(data.amount),
@@ -94,13 +115,16 @@ const createLedgerService = ({ label, Entry, Tag, Payment }) => {
       createdBy: adminId,
     });
 
-    await entry.populate("tag", "name");
+    await entry.populate([
+      { path: "tag", select: "name" },
+      { path: "eventId", select: "title" },
+    ]);
 
     return presentEntry(entry);
   };
 
-  // Supports: search (name / description / tag name), tag filter, sorting,
-  // pagination. Also returns the `summary` shown at the top of the page.
+  // Supports: search (name / description / tag name), Event and tag filters,
+  // sorting, pagination. Also returns the `summary` shown at the top.
   const getAllEntries = async (query) => {
     const page = Math.max(parseInt(query.page) || 1, 1);
     const limit = Math.max(parseInt(query.limit) || 10, 1);
@@ -113,6 +137,15 @@ const createLedgerService = ({ label, Entry, Tag, Payment }) => {
 
     const baseFilter = { isDeleted: { $ne: true } };
     const filter = { ...baseFilter };
+
+    if (query.eventId === "unassigned") {
+      filter.eventId = null;
+    } else if (query.eventId) {
+      if (!isValidId(query.eventId)) {
+        throw new AppError("Invalid event ID", 400);
+      }
+      filter.eventId = new mongoose.Types.ObjectId(query.eventId);
+    }
 
     if (query.tag) {
       if (!isValidId(query.tag)) {
@@ -170,6 +203,7 @@ const createLedgerService = ({ label, Entry, Tag, Payment }) => {
       Entry.countDocuments(filter),
       Entry.find(filter)
         .populate("tag", "name")
+        .populate("eventId", "title")
         .populate("createdBy", "name")
         .sort({ [sortField]: sortOrder, _id: -1 })
         .skip((page - 1) * limit)
@@ -201,6 +235,13 @@ const createLedgerService = ({ label, Entry, Tag, Payment }) => {
       throw new AppError(`${label} not found`, 404);
     }
 
+    if (data.eventId !== undefined) {
+      await assertEventExists(data.eventId);
+      entry.eventId = data.eventId;
+    } else if (!entry.eventId) {
+      throw new AppError("Event is required to assign this legacy entry", 400);
+    }
+
     if (data.tag !== undefined && String(data.tag) !== String(entry.tag)) {
       await assertTagExists(data.tag);
       entry.tag = data.tag;
@@ -226,6 +267,7 @@ const createLedgerService = ({ label, Entry, Tag, Payment }) => {
 
     await entry.populate([
       { path: "tag", select: "name" },
+      { path: "eventId", select: "title" },
       { path: "createdBy", select: "name" },
     ]);
 
@@ -267,6 +309,7 @@ const createLedgerService = ({ label, Entry, Tag, Payment }) => {
 
     const entry = await Entry.findOne({ _id: id, isDeleted: { $ne: true } })
       .populate("tag", "name")
+      .populate("eventId", "title")
       .populate("createdBy", "name");
 
     if (!entry) {
@@ -278,6 +321,9 @@ const createLedgerService = ({ label, Entry, Tag, Payment }) => {
 
   const addPayment = async (entryId, data, adminId) => {
     const entry = await findActiveEntry(entryId);
+    if (!entry.eventId) {
+      throw new AppError("Assign an Event before recording a payment", 400);
+    }
 
     const amount = round2(data.amount);
     if (!(amount > 0)) {

@@ -3,6 +3,7 @@ const router = express.Router();
 
 const { protect } = require("../middlewares/auth.middleware");
 const authorize = require("../middlewares/authorize.middleware");
+const { requirePermission } = authorize;
 const contactEventHistoryController = require("../controllers/contactEventHistory.controller");
 
 const {
@@ -11,15 +12,12 @@ const {
   validate,
 } = require("../validators/contactEventHistory.validator");
 
-// Contact List -> Event History (Step 4). Same access as
-// routes/contact.routes.js itself — `protect` only, no `authorize(...)`
-// role restriction — since this is per-contact data reached from the
-// Contact List page, which every authenticated role can already open.
+router.use(protect);
 
 // Create Event History Entry
 router.post(
   "/create",
-  protect,
+  requirePermission("create contact"),
   createEventHistoryValidation,
   validate,
   contactEventHistoryController.createEventHistory
@@ -32,14 +30,12 @@ router.post(
 //                               never scanned) rows for that event's edition.
 router.get(
   "/sync-summary",
-  protect,
   authorize("admin"),
   contactEventHistoryController.getSyncSummary
 );
 
 router.post(
   "/sync-from-event",
-  protect,
   authorize("admin"),
   contactEventHistoryController.syncFromEvent
 );
@@ -49,21 +45,21 @@ router.post(
 // Sidebar "Event History" page.
 router.get(
   "/get-all-event-history",
-  protect,
+  requirePermission("read contact"),
   contactEventHistoryController.getAllEventHistory
 );
 
 // Get Event History for a Contact — supports ?page=&limit=
 router.get(
   "/contact/:contactId",
-  protect,
+  requirePermission("read contact"),
   contactEventHistoryController.getEventHistoryByContact
 );
 
 // Update Event History Entry
 router.put(
   "/:id/update",
-  protect,
+  requirePermission("update contact"),
   updateEventHistoryValidation,
   validate,
   contactEventHistoryController.updateEventHistory
@@ -72,7 +68,7 @@ router.put(
 // Delete Event History Entry (soft delete)
 router.delete(
   "/:id/delete",
-  protect,
+  requirePermission("delete contact"),
   contactEventHistoryController.deleteEventHistory
 );
 

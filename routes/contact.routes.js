@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { protect } = require("../middlewares/auth.middleware");
+const { requirePermission } = require("../middlewares/authorize.middleware");
 const contactController = require("../controllers/contact.controller");
 const upload = require("../middlewares/upload.middleware");
 
@@ -22,6 +23,8 @@ const contactUpload = upload.largeImageUpload.fields([
   { name: "spouseProfileImage", maxCount: 1 },
 ]);
 
+router.use(protect);
+
 // `protect` runs before validation, same convention as
 // event.routes.js/ticketType.routes.js — an unauthenticated caller
 // should never even see field-level validation errors.
@@ -29,7 +32,7 @@ const contactUpload = upload.largeImageUpload.fields([
 // Create Contact
 router.post(
   "/create",
-  protect,
+  requirePermission("create contact"),
   contactUpload,
   parseContactFormData,
   createContactValidation,
@@ -41,7 +44,7 @@ router.post(
 // &companyCategory=&reference= (see services/contact.service.js).
 router.get(
   "/get-all-contacts",
-  protect,
+  requirePermission("read contact"),
   contactController.getAllContacts
 );
 
@@ -52,7 +55,7 @@ router.get(
 // Contact List's "All References" filter dropdown.
 router.get(
   "/unique-references",
-  protect,
+  requirePermission("read contact"),
   contactController.getUniqueReferences
 );
 
@@ -61,7 +64,7 @@ router.get(
 // param and route it to getContactById instead.
 router.get(
   "/reference-summary",
-  protect,
+  requirePermission("read contact"),
   contactController.getReferenceSummary
 );
 
@@ -72,21 +75,21 @@ router.get(
 // "export" as an :id param and route it to getContactById instead.
 router.get(
   "/export",
-  protect,
+  requirePermission("read contact"),
   contactController.exportContacts
 );
 
 // Get Contact By Id
 router.get(
   "/:id",
-  protect,
+  requirePermission("read contact"),
   contactController.getContactById
 );
 
 // Update Contact
 router.put(
   "/:id/update",
-  protect,
+  requirePermission("update contact"),
   contactUpload,
   parseContactFormData,
   updateContactValidation,
@@ -97,7 +100,7 @@ router.put(
 // Delete Contact (soft delete)
 router.delete(
   "/:id/delete",
-  protect,
+  requirePermission("delete contact"),
   contactController.deleteContact
 );
 
