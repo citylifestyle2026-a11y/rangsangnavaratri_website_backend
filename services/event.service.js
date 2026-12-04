@@ -6,6 +6,7 @@ const BookingTicket = require("../models/bookingTicket.model");
 const uploadImage = require("../utils/localUpload.util");
 const deleteLocalFile = require("../utils/deleteLocalFile");
 const generateEventCode = require("../utils/generateEventCode");
+const customerNotificationService = require("./customerNotification.service");
 
 // ================= EVENT EXPIRY STATUS SYNC (NO CRON) =================
 // Persists the derived expiry status onto the Event document itself,
@@ -203,6 +204,14 @@ exports.updateEvent = async (id, data, file) => {
     throw new Error("Event not found");
   }
 
+  const customerFacingFields = ["title", "description", "startDateTime", "endDateTime", "venueName", "address"];
+  const hasCustomerFacingChanges = customerFacingFields.some((field) => {
+    if (data[field] === undefined) return false;
+    const oldValue = event[field] instanceof Date ? event[field].getTime() : String(event[field] ?? "");
+    const newValue = field.endsWith("DateTime") ? new Date(data[field]).getTime() : String(data[field] ?? "");
+    return oldValue !== newValue;
+  });
+
   let imageUrl = event.image;
   let imagePublicId = event.imagePublicId;
 
@@ -249,6 +258,17 @@ exports.updateEvent = async (id, data, file) => {
   // and persist the correct expiry status immediately rather than
   // waiting for the next read.
   await syncEventExpiryStatus(updatedEvent);
+
+  if (hasCustomerFacingChanges) {
+    try {
+      await customerNotificationService.notifyEventCustomers({
+        eventId: updatedEvent._id,
+        eventTitle: updatedEvent.title,
+      });
+    } catch (notificationError) {
+      console.error(`Customer event update notification failed for event ${updatedEvent._id}:`, notificationError);
+    }
+  }
 
   return updatedEvent;
 };

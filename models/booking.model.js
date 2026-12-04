@@ -67,6 +67,14 @@ const bookingSchema = new mongoose.Schema(
       default: "Confirmed",
     },
 
+    // Optional public-customer link. Existing admin-created bookings remain
+    // valid without this field; mobile ownership remains the fallback.
+    customerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Customer",
+      default: null,
+    },
+
     // Tracks which Admin created this booking (req.user.id from the
     // authenticated admin — see booking.controller.js's createBooking).
     // Must ref "Admin", matching Event.createdBy and

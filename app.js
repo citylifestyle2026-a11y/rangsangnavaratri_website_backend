@@ -16,6 +16,7 @@ const dashboardRoutes = require("./routes/dashboard.routes");
 const roleRoutes = require("./routes/role.routes");
 const permissionRoutes = require("./routes/permission.routes");
 const publicRegistrationRoutes = require("./routes/publicRegistration.routes");
+const customerRoutes = require("./routes/customer.routes");
 
 const expenseRoutes = require("./routes/expense.routes");
 const incomeRoutes = require("./routes/income.routes");
@@ -80,6 +81,8 @@ app.use("/api/permissions", permissionRoutes);
 app.use("/api/bookings", bookingRoutes);
 // publick register router
 app.use("/api/public/registration", publicRegistrationRoutes);
+app.use("/api/customer", customerRoutes);
+app.use("/api/customer/booking-requests", require("./routes/customerBookingRequest.routes"));
 // expenses + incomes (tags and entries, Admin only)
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/incomes", incomeRoutes);

@@ -30,6 +30,7 @@ const IMAGE_MIME_TYPES = new Set([
 // to a plain buffer via `heic-convert` FIRST, then handed to the same
 // sharp resize+webp pipeline as every other format below.
 const HEIC_MIME_TYPES = new Set(["image/heic", "image/heif"]);
+const GENERIC_HEIC_EXTENSIONS = new Set([".heic", ".heif"]);
 
 const sanitizeSegment = (value) =>
   String(value).replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -79,6 +80,10 @@ const WEBP_QUALITY = 75;
 const uploadToLocal = async (input, folder, resourceType = "image", extraOptions = {}) => {
   const isMulterFile = input && Buffer.isBuffer(input.buffer);
   let buffer = isMulterFile ? input.buffer : input;
+  const originalExtension = isMulterFile ? path.extname(input.originalname || "").toLowerCase() : "";
+  const isGenericHeic = isMulterFile
+    && input.mimetype === "application/octet-stream"
+    && GENERIC_HEIC_EXTENSIONS.has(originalExtension);
 
   if (!Buffer.isBuffer(buffer)) {
     throw new Error("uploadToLocal: no valid file buffer provided.");
@@ -110,7 +115,7 @@ const uploadToLocal = async (input, folder, resourceType = "image", extraOptions
     !extraOptions.format &&
     isMulterFile &&
     input.mimetype &&
-    IMAGE_MIME_TYPES.has(input.mimetype);
+    (IMAGE_MIME_TYPES.has(input.mimetype) || isGenericHeic);
 
   let ext;
 
@@ -119,7 +124,7 @@ const uploadToLocal = async (input, folder, resourceType = "image", extraOptions
     // raster buffer FIRST via `heic-convert`, since sharp can't reliably
     // read HEIC on every build. Every other allowed format (JPG/PNG/
     // WEBP) skips straight to the sharp pipeline below unchanged.
-    if (HEIC_MIME_TYPES.has(input.mimetype)) {
+    if (HEIC_MIME_TYPES.has(input.mimetype) || isGenericHeic) {
       // heic-convert bundles a WebAssembly decoder — loaded only when an
       // HEIC/HEIF photo is actually uploaded, not at server start.
       const heicConvert = require("heic-convert");

@@ -12,6 +12,7 @@ const eventService = require("./event.service");
 const whatsappService = require("./whatsapp.service");
 const buildRegistrationBodyParams = require("../utils/buildRegistrationBodyParams");
 const generateRegistrationToken = require("../utils/generateRegistrationToken");
+const customerNotificationService = require("./customerNotification.service");
 const {
   normalizeMobileNumber,
   getMobileNumberVariants,
@@ -331,6 +332,19 @@ const createBooking = async (data, createdBy) => {
     );
 
     await session.commitTransaction();
+
+    try {
+      await customerNotificationService.notifyBookingCreated({
+        booking: booking[0],
+        event,
+        tickets: insertedTickets,
+      });
+    } catch (notificationError) {
+      console.error(
+        `Customer booking notification failed for booking ${booking[0].bookingNumber}:`,
+        notificationError
+      );
+    }
 
     // ================= WHATSAPP REGISTRATION NOTIFICATION (NON-BLOCKING) =================
     // QR codes were generated above exactly as before, but are NOT sent

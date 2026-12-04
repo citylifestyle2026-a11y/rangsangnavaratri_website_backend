@@ -95,6 +95,37 @@ const bookingTicketSchema = new mongoose.Schema(
       index: true,
     },
 
+    ownerMobile: {
+      type: String,
+      default: "",
+      trim: true,
+      index: true,
+    },
+
+    transferHistory: {
+      type: [
+        {
+          fromMobile: { type: String, default: "" },
+          toName: { type: String, default: "" },
+          toMobile: { type: String, default: "" },
+          toEmail: { type: String, default: "" },
+          transferredAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
+
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
+
+    cancelledBy: {
+      type: String,
+      enum: ["admin", "customer", ""],
+      default: "",
+    },
+
     scannedAt: {
       type: Date,
       default: null,
